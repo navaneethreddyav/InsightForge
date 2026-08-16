@@ -2,6 +2,39 @@
 
 Format: decision, options considered, why this one, date.
 
+## 2026-08-16 — Finalization: Synthesizer token-budget bug — the first genuinely populated report
+
+Verifying the sourceUrl-loss fix (above) surfaced a second, previously-latent
+bug it exposed: with a real sourceUrl now attached to fetched evidence, the
+Synthesizer started actually attempting multiple full FACT findings (claim +
+tag + sourceUrl + date each) against gemma3:4b and immediately hit
+`numPredict: 250` mid-JSON. Confirmed via the raw model response trace:
+`"done_reason": "length"`, not a genuine formatting error — the same failure
+signature already diagnosed and fixed for the Strategy Generator earlier in
+the project (see the n8n `README.md`'s "Prompts and schemas" section). Two
+consecutive real runs failed with `ollama_malformed_json` at this exact
+point before the root cause was found. Fixed the same way: `numPredict`
+250→500, `numCtx` 4096→6144, `timeoutMs` extended to match, and the prompt
+now explicitly caps findings at "up to 5" with a brevity instruction.
+
+Re-verified with a fresh run: **the first genuinely populated, content-rich
+report of the project** — a real FACT finding with its real source URL, a
+non-empty SWOT, and 3 fully-structured OBSERVATION→MEASUREMENT
+recommendations, all traceable back to real fetched content. Full text and
+a visual PDF render were both inspected directly.
+
+**Real, honest quality gap found in this same report, not glossed over**:
+the Executive Summary claimed "sales growth is heavily reliant on its
+flagship Delhi store, exhibiting a strong correlation between foot traffic
+and revenue" — a specific, confident claim with no support in the single
+FACT finding (which only covers product offerings). Findings and
+Recommendations are strictly gated by code-level guards (source-matching,
+required-field filters); the Executive Summary stage has no equivalent
+grounding check and can still narrate beyond its evidence. **Not fixed in
+this session** — flagged as a concrete next step: either constrain the
+Exec Summary prompt more strictly to only reference findings that exist, or
+add a code-level check that flags/strips claims not traceable to a finding.
+
 ## 2026-08-16 — Finalization: quality-gate testing found and fixed two more real fabrication bugs
 
 Running the Part 15-style report-quality gate (3 real coffee businesses with

@@ -85,7 +85,8 @@ Submit a new report job.
   "recipientEmail": "string, required, must match a basic email pattern",
   "websiteUrl": "string, optional, must be a valid http(s) URL if present",
   "competitors": "string[], optional",
-  "targetMarketDescription": "string, optional"
+  "targetMarketDescription": "string, optional",
+  "customQuestions": "{question: string, answer: string}[], optional, 0-10 items. question required non-empty (max 300 chars); answer optional (max 1000 chars, defaults to ''). The answer is the submitter's own unverified context about their business -- never treated as a confirmed fact by the pipeline, and the report says so explicitly next to each answer."
 }
 ```
 

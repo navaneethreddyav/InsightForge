@@ -10,10 +10,15 @@ they are the actual importable JSON of what ran, not hand-written mockups.
 
 - **`insightforge-pipeline.json`** — "InsightForge Pipeline". The main
   workflow: Webhook trigger → input validation → Ollama healthcheck →
-  Research Planner → Researcher (DDG search + direct-fetch of
+  Research Planner (also considers submitted custom questions when planning
+  queries) → Researcher (DDG search + direct-fetch of
   `websiteUrl`/`competitors`, SSRF-guarded) → Evidence Synthesizer →
-  Business Analyst → Strategy Generator → Report Writer → Quality Controller
-  → result callback to the backend.
+  Business Analyst → Strategy Generator → Question-Answering (answers every
+  submitted custom question, grounded in findings; skipped deterministically
+  if none were submitted) → Report Writer → Quality Controller (also
+  hard-fails if any submitted question would ship unanswered) → result
+  callback to the backend, which owns real PDF generation (Puppeteer) and
+  SMTP delivery — see the root `README.md`, not this file, for that part.
 - **`insightforge-call-ollama-safely.json`** — "InsightForge - Call Ollama
   Safely". Shared sub-workflow (called via `Execute Workflow` nodes) that
   every Ollama `/api/generate` call goes through: 1 repair-reprompt retry on
@@ -196,25 +201,18 @@ committed (they exist only as scratch files used during the build).
    orchestration/validation/regex parsing only.
 3. **Config values are baked into the workflow instead of read from n8n's
    `$env`**, for the reasons in the "Required environment" section above.
-4. **The Phase 3 "PDF" is a real, honest HTML file, not a fake-PDF
-   placeholder and not a real PDF binary.** Per `docs/decisions.md`, PDF
-   generation belongs to the backend (Puppeteer), which is Phase 4 scope and
-   not built yet. Rather than either (a) leaving n8n unable to complete the
-   `result` callback's required-to-exist `pdfPath`, or (b) writing another
-   unmarked fake placeholder like the Phase 1 stub, n8n's `Report Writer`
-   stage renders the real, complete report content (executive summary,
-   FACT/INFERENCE/ASSUMPTION-tagged findings, SWOT, OBSERVATION→MEASUREMENT
-   recommendations) as a real HTML file and writes it to
-   `backend/storage/reports/<jobId>.html` via the native `Read/Write Files
-   from Disk` node, then references that real, existing file as `pdfPath` in
-   the `result` callback (the contract only requires the path to resolve
-   inside `REPORTS_DIR` and exist — it doesn't require the `.pdf` extension
-   or a real PDF binary). `GET /api/reports/:jobId/pdf` will serve it with
-   `Content-Type: application/pdf` regardless (unchanged Phase 1 behavior),
-   so downloading it today opens as raw HTML text in a PDF-labeled
-   response — expected and documented, not a bug, until Phase 4 has the
-   backend run Puppeteer over this same content to produce a true PDF binary
-   at the same path.
+4. **Superseded, kept for history**: earlier in this project n8n itself
+   rendered an HTML stand-in and wrote it to disk directly, because n8n's
+   own default security policy (`N8N_RESTRICT_FILE_ACCESS_TO`) blocks its
+   nodes from writing outside `~/.n8n-files` (confirmed via n8n's own
+   execution error log). **This is no longer how it works.** As of Phase 4,
+   `result` callback's `Prepare Result Callback` node sends the **structured
+   `reportJson`** (not pre-rendered HTML) straight from the Quality
+   Controller node; the backend renders the real HTML template and generates
+   a real PDF via Puppeteer itself (`backend/src/services/report/renderHtml.ts`,
+   `backend/src/services/pdf/generate.ts`) — see the root `README.md`'s
+   "backend owns PDF generation and email, not n8n" note. `GET
+   /api/reports/:jobId/pdf` serves a genuine PDF binary today.
 5. **Sub-workflow calls require the callee to be `n8n publish:workflow`'d,
    not just imported.** `Execute Workflow` nodes (used for the shared "Call
    Ollama Safely" pattern) throw "Workflow is not active and cannot be

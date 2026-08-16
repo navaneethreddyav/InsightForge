@@ -2,22 +2,25 @@
 
 A ₹0-cost, fully local business-intelligence report generator. Submit a
 business (name, industry, location, optionally a website/competitors/target
-market), and InsightForge researches it on the open web, synthesizes
-findings with a local LLM, and produces an evidence-backed report as a
-downloadable PDF and an emailed copy — all running on your own machine, no
-paid APIs or hosted services.
+market/up to 10 custom questions), and InsightForge researches it on the
+open web, synthesizes findings with a local LLM, answers your specific
+questions, and produces an evidence-backed report as a downloadable PDF and
+an emailed copy — all running on your own machine, no paid APIs or hosted
+services.
 
 ## Stack
 
 - **Frontend**: React + Vite + TypeScript + Tailwind CSS v4
 - **Backend**: Node.js + Express + TypeScript + SQLite (`better-sqlite3`)
-- **Orchestration**: n8n (local, self-hosted) — a 7-stage research/synthesis/
-  strategy/report pipeline
+- **Orchestration**: n8n (local, self-hosted) — a research/synthesis/
+  analysis/strategy/question-answering/report/QC pipeline (see
+  `n8n/README.md` for the full stage list)
 - **AI**: Ollama running `gemma3:4b` locally
-- **Research**: DuckDuckGo HTML search + direct-fetch of provided URLs, both
-  SSRF-guarded
+- **Research**: DuckDuckGo HTML search + direct-fetch of the business's own
+  and competitors' URLs, both SSRF-guarded
 - **PDF**: Puppeteer (headless Chromium)
-- **Email**: Gmail SMTP via an App Password (`nodemailer`)
+- **Email**: Gmail SMTP via an App Password (`nodemailer`) — live-verified,
+  sender identity `InsightForge <insightforge.reports@gmail.com>`
 
 ## Architecture
 
@@ -62,6 +65,72 @@ npm run dev
 n8n start
 ```
 
+## Custom questions
+
+A submitter can add 0–10 question/answer pairs to a report. The "answer"
+half is the business owner's own claim about their business — it is treated
+as **unverified context**, never as a confirmed fact, and the report says so
+explicitly next to each answer. If left blank, InsightForge tries to answer
+the question from research findings instead, and says plainly when it can't
+rather than guessing. Every submitted question is guaranteed an entry in the
+final report (enforced twice: once by construction in the pipeline's
+question-answering stage, once as a Quality Controller hard-fail check) — a
+question is never silently dropped.
+
+## Gmail setup
+
+1. On the sending Gmail account: Google Account → Security → turn on 2-Step
+   Verification.
+2. Google Account → Security → App Passwords → Create → choose "Mail" /
+   "Other" → copy the 16-character password.
+3. In `backend/.env` (not `.env.example`), set `SMTP_USER` to the full Gmail
+   address and `SMTP_APP_PASSWORD` to that App Password — never the normal
+   account password, and never commit this file.
+
+Until a real App Password is set, the backend detects the placeholder and
+skips sending — a job still reaches `complete` with `emailSent: false` and
+an explanatory `emailError`, never failing the job over email alone.
+
+## Security
+
+- SSRF-guarded outbound fetches (DNS-over-HTTPS resolution, private/loopback/
+  link-local/cloud-metadata IP ranges rejected, bracketed-IPv6 literals
+  handled) on every URL the pipeline fetches, including custom-question
+  context and direct-fetch targets.
+- Scraped/user-submitted content is treated as **data, never instructions**
+  — every LLM prompt that includes external or user text says so explicitly,
+  and a code-level guard independently verifies every FACT/INFERENCE finding
+  cites a source actually fetched that run (an invented source is dropped,
+  not just downgraded). This has been adversarially tested, not just
+  designed — see `docs/decisions.md` for the actual attack tried and its
+  result.
+- Every value interpolated into report HTML/PDF/email is HTML-escaped, and
+  only `http`/`https` URLs are ever rendered as clickable links.
+- Internal n8n→backend callback route is token-guarded with a constant-time
+  comparison, backend listens on `127.0.0.1` only, CORS is an explicit
+  allow-list (never `*`).
+- No rate limiting — deliberate, not an oversight: this is a single-user,
+  non-internet-exposed local tool, and the single-active-job queue already
+  bounds resource usage. Revisit if this is ever exposed beyond localhost.
+
+## Troubleshooting
+
+- **n8n changes not taking effect**: `n8n import:workflow`/
+  `n8n update:workflow --active` only take effect after restarting the
+  `n8n start` process — this is an n8n limitation, not an InsightForge bug.
+  After restarting, check `n8n list:workflow` shows "InsightForge Pipeline"
+  and that a webhook POST returns 200, not 404 (404 means it's not Active).
+- **A job is stuck queued forever**: only one job runs at a time by design.
+  Check `GET /api/reports?status=researching` (or the other non-terminal
+  statuses) for a stuck earlier job — if n8n was restarted mid-run, that
+  job's row won't auto-resolve on its own; clear it via the internal
+  callback with a `failure` payload so the queue can move on.
+- **"insufficient evidence" on almost every report**: expected in practice —
+  DuckDuckGo bot-blocks scripted search requests, and even a successful
+  direct fetch only helps if the Synthesizer can extract a verifiable claim
+  from ~500 characters of scraped text. Supplying a real `websiteUrl` and/or
+  competitor URLs materially improves the odds versus search-only.
+
 ## Known limitations
 
 - **No automated test suite.** Every behavior described in `docs/decisions.md`
@@ -72,9 +141,15 @@ n8n start
   reports will honestly show "insufficient public evidence" for the
   DuckDuckGo-search portion of research unless a submitted business's own
   website (or a listed competitor's) tolerates direct, non-browser fetches.
-- **Live Gmail delivery has not been end-to-end verified** — SMTP sending
-  was verified against a local throwaway test SMTP server, not a real Gmail
-  account. See `backend/.env.example` for setup.
+- **Report depth is honesty-first, not guaranteed-rich.** InsightForge will
+  never fabricate findings/recommendations to make a report look more
+  substantial — when evidence genuinely can't be gathered, the report says
+  so plainly rather than filling the gap. A useful, content-rich report
+  depends on real evidence being retrievable for that specific business.
 - Single report generation at a time, by design (the 8GB-RAM/CPU-bound local
   model can't usefully run two generations at once) — additional
   submissions queue automatically.
+- A full report generation, including custom questions, realistically takes
+  somewhere between several minutes and ~45+ minutes on an Apple M2/8GB
+  machine, since `gemma3:4b` runs fully CPU-bound (no GPU offload observed)
+  on this hardware.
