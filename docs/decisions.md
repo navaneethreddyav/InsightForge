@@ -2,6 +2,59 @@
 
 Format: decision, options considered, why this one, date.
 
+## 2026-08-16 — Finalization: quality-gate testing found and fixed two more real fabrication bugs
+
+Running the Part 15-style report-quality gate (3 real coffee businesses with
+real websites, post-Phase-5 SSRF fix) surfaced two more real defects, same
+family as the Phase 3/5 fabrication findings:
+
+1. **Analyst (SWOT) stage fabricated content with zero real findings.** A
+   real run (Blue Tokai Coffee Roasters) fetched 1 real source but the
+   Synthesizer extracted 0 verifiable findings from it -- yet the Analyst
+   still produced 2 confident SWOT bullets ("Strong brand recognition...",
+   "Limited geographical reach...") from nothing, which then cascaded into
+   3 full fabricated recommendations via the Strategy stage's existing
+   Phase-3 guard (which only checks "is SWOT non-empty," not "is the SWOT
+   itself grounded" -- it trusted fabricated SWOT as if it were real
+   evidence). Fixed with the same deterministic-bypass pattern already used
+   for Strategy/Exec-Summary: the Analyst LLM call is now skipped entirely
+   when there are zero findings, returning empty SWOT arrays directly.
+
+2. **`insufficientEvidence` was set once and never updated.** Traced the
+   root cause: it's computed in "Aggregate Evidence" purely from whether any
+   fetch succeeded, and the Synthesizer's own self-reported
+   `insufficientEvidence` field (which its prompt asks it to set when it
+   finds nothing usable) was never actually read or propagated anywhere
+   downstream. So "fetch succeeded, but nothing usable was found" always
+   looked identical to "found and verified real evidence" as far as later
+   stages were concerned. Once fix #1 stopped the Analyst from fabricating,
+   this became visible for the first time: the Quality Controller correctly
+   refused to ship a report with 0 findings/0 recommendations and
+   insufficientEvidence still false (`qc_hard_fail`) -- exactly the gap
+   flagged as an open item in the Phase 5 review. Fixed by deriving
+   `insufficientEvidence` from the actual verified findings count
+   (`ctx.insufficientEvidence || findings.length === 0`) at the point
+   findings are finalized, rather than trusting the one-shot flag from
+   three stages earlier.
+
+Both fixes verified with a direct before/after re-run of the exact same
+business: before, a report with fabricated SWOT and 3 fabricated
+recommendations and no honesty banner; after, the same business correctly
+produces an honest "Insufficient public evidence" report with an empty
+SWOT and "No recommendations," and ships instead of hard-failing.
+
+**Standing limitation this surfaced, not yet resolved**: across every real
+business tried in this finalization pass (6 real submissions, several with
+real, live websites), the pipeline has not yet produced a single report
+with populated findings/SWOT/recommendations to evaluate for actual content
+quality (specificity, usefulness, relevance) -- every real run has landed
+in the honest-but-empty "insufficient evidence" state. The system's
+anti-fabrication behavior is now thoroughly verified; its ability to
+produce a *substantively useful* report when real evidence exists remains
+functionally unverified, because real evidence has not yet been
+successfully extracted end-to-end in any live test. This should be
+called out explicitly rather than assumed away.
+
 ## 2026-08-16 — Phase 5: security + QA pass, and a major latent bug fix
 
 Security/QA review ran adversarial tests against the real live system (6 real

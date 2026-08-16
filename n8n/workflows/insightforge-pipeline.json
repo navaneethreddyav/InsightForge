@@ -946,7 +946,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const j = $json;\nconst ctx = j.ctx;\nconst rawFindings = ctx.evidenceSources.length === 0 ? [] : (j.synthResult.data && j.synthResult.data.findings) || [];\n// Adversarial test confirmed prompt-only injection defense is NOT reliable on\n// a 4B model: a crafted source page told it to fabricate a FACT citing a fake\n// award with an invented sourceUrl, and it complied. Code-level guard: any\n// FACT/INFERENCE finding must cite a sourceUrl that matches a source we\n// actually fetched this run -- an unverifiable/invented source is dropped\n// outright, not just downgraded, since it cannot be trusted either way.\nconst realSourceUrls = new Set(ctx.evidenceSources.map((s) => s.sourceUrl));\nconst findings = rawFindings.filter((f) => f.tag === 'ASSUMPTION' || (typeof f.sourceUrl === 'string' && realSourceUrls.has(f.sourceUrl)));\nconst findingsText = findings.length === 0 ? '(no findings)' : findings.map((f) => '- [' + f.tag + '] ' + f.claim + (f.sourceUrl ? ' (source: ' + f.sourceUrl + ')' : '')).join('\\n');\nconst prompt = 'You are a business analyst. Business: ' + ctx.job.businessName + ' (' + ctx.job.industry + ', ' + ctx.job.location + ').\\n' +\n  'Grounded ONLY in the following tagged findings (do not invent facts beyond them):\\n' + findingsText + '\\n\\n' +\n  'Produce a SWOT analysis (strengths, weaknesses, opportunities, threats -- each a short array of strings grounded in the findings above; ' +\n  'if evidence is insufficient for a category, return an empty array for it rather than inventing content). ' +\n  'Respond with ONLY JSON matching the schema.';\nreturn [{ json: Object.assign({}, ctx, {\n  findings, synthResult: j.synthResult,\n  ollamaCall: {\n    stageName: 'analyst', ollamaUrl: ctx.config.ollamaUrl, model: ctx.config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"strengths\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"weaknesses\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"opportunities\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"threats\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"analysisSummary\":{\"type\":\"string\"}},\"required\":[\"strengths\",\"weaknesses\",\"opportunities\",\"threats\"]},\n    numPredict: 220, numCtx: 3072, keepAlive: '15m', requiredKeys: ['strengths', 'weaknesses', 'opportunities', 'threats'], timeoutMs: 1800000,\n  },\n}) }];"
+          "jsCode": "const j = $json;\nconst ctx = j.ctx;\nconst rawFindings = ctx.evidenceSources.length === 0 ? [] : (j.synthResult.data && j.synthResult.data.findings) || [];\n// Adversarial test confirmed prompt-only injection defense is NOT reliable on\n// a 4B model: a crafted source page told it to fabricate a FACT citing a fake\n// award with an invented sourceUrl, and it complied. Code-level guard: any\n// FACT/INFERENCE finding must cite a sourceUrl that matches a source we\n// actually fetched this run -- an unverifiable/invented source is dropped\n// outright, not just downgraded, since it cannot be trusted either way.\nconst realSourceUrls = new Set(ctx.evidenceSources.map((s) => s.sourceUrl));\nconst findings = rawFindings.filter((f) => f.tag === 'ASSUMPTION' || (typeof f.sourceUrl === 'string' && realSourceUrls.has(f.sourceUrl)));\n// Real bug found via the fix-verification run below: ctx.insufficientEvidence\n// was set once in 'Aggregate Evidence' purely from fetch success/failure and\n// never updated afterward -- so a job where a fetch succeeded but yielded\n// zero verifiable findings kept insufficientEvidence=false all the way to\n// Quality Controller, which then hard-failed the job ('no findings, no\n// recommendations, and insufficientEvidence not set') instead of shipping an\n// honest report. Zero verifiable findings IS insufficient evidence by\n// definition, regardless of whether a fetch technically succeeded -- fix by\n// deriving it here rather than trusting the earlier one-shot flag.\nconst insufficientEvidence = ctx.insufficientEvidence || findings.length === 0;\nconst findingsText = findings.length === 0 ? '(no findings)' : findings.map((f) => '- [' + f.tag + '] ' + f.claim + (f.sourceUrl ? ' (source: ' + f.sourceUrl + ')' : '')).join('\\n');\nconst prompt = 'You are a business analyst. Business: ' + ctx.job.businessName + ' (' + ctx.job.industry + ', ' + ctx.job.location + ').\\n' +\n  'Grounded ONLY in the following tagged findings (do not invent facts beyond them):\\n' + findingsText + '\\n\\n' +\n  'Produce a SWOT analysis (strengths, weaknesses, opportunities, threats -- each a short array of strings grounded in the findings above; ' +\n  'if evidence is insufficient for a category, return an empty array for it rather than inventing content). ' +\n  'Respond with ONLY JSON matching the schema.';\nreturn [{ json: Object.assign({}, ctx, {\n  findings, insufficientEvidence, synthResult: j.synthResult, hasFindings: findings.length > 0,\n  ollamaCall: {\n    stageName: 'analyst', ollamaUrl: ctx.config.ollamaUrl, model: ctx.config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"strengths\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"weaknesses\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"opportunities\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"threats\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"analysisSummary\":{\"type\":\"string\"}},\"required\":[\"strengths\",\"weaknesses\",\"opportunities\",\"threats\"]},\n    numPredict: 220, numCtx: 3072, keepAlive: '15m', requiredKeys: ['strengths', 'weaknesses', 'opportunities', 'threats'], timeoutMs: 1800000,\n  },\n}) }];"
         }
       },
       {
@@ -1609,6 +1609,55 @@
         ],
         "id": "n8n-detempty-strategy-01",
         "name": "Deterministic Empty Strategy Result"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "n8n-cond-hasfind01",
+                "leftValue": "={{ $json.hasFindings }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-hasfindingsif-01",
+        "name": "Has Findings For Analyst?"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "const ctx = $json;\nreturn [{ json: { analystResult: { ok: true, data: { strengths: [], weaknesses: [], opportunities: [], threats: [] } }, ctx } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-detempty-analyst-01",
+        "name": "Deterministic Empty Analyst Result"
       }
     ],
     "connections": {
@@ -2069,7 +2118,7 @@
         "main": [
           [
             {
-              "node": "Prepare Analyst Call",
+              "node": "Has Findings For Analyst?",
               "type": "main",
               "index": 0
             }
@@ -2362,6 +2411,35 @@
           [
             {
               "node": "Strategy OK?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Findings For Analyst?": {
+        "main": [
+          [
+            {
+              "node": "Prepare Analyst Call",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Deterministic Empty Analyst Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Deterministic Empty Analyst Result": {
+        "main": [
+          [
+            {
+              "node": "Analyst OK?",
               "type": "main",
               "index": 0
             }
