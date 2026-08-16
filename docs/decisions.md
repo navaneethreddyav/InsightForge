@@ -2,6 +2,32 @@
 
 Format: decision, options considered, why this one, date.
 
+## 2026-08-16 — Finalization: Executive Summary fabrication root-caused and fixed
+
+The Exec Summary quality gap flagged in the previous entry had an identifiable
+root cause, not just "the model embellishes sometimes": the prompt only ever
+told the model the *count* of findings/recommendations, never their actual
+content -- it had nothing real to summarize and filled the gap with plausible
+invented narrative. Fixed by passing the real finding claims and
+recommendation actions into the prompt, with an explicit "summarize ONLY
+what is stated above, do not add any business detail not explicitly listed"
+instruction, and bumping the token budget (100→120 predict, 2048→3072 ctx)
+to fit the now-larger input.
+
+Re-verified directly against the same business or a fresh run for the exact
+run that previously fabricated (Blue Tokai Coffee Roasters): the new
+Executive Summary reads "This report analyzes Blue Tokai Coffee Roasters'
+diverse product offerings including beans, capsules, and brewing
+solutions. To enhance consumer engagement, we recommend expanding online
+educational content and launching regional social media campaigns
+highlighting their roasting process. Furthermore, implementing hedging
+strategies for green bean purchases is advised." -- every clause traces
+directly back to the real FACT finding or one of the 3 real recommendation
+actions. No invented sales/foot-traffic/market claims. Also confirms the
+richer SWOT this time (multiple items per quadrant) stayed within the
+existing "grounded in findings" pattern rather than reintroducing the
+earlier fabrication class.
+
 ## 2026-08-16 — Finalization: Synthesizer token-budget bug — the first genuinely populated report
 
 Verifying the sourceUrl-loss fix (above) surfaced a second, previously-latent
