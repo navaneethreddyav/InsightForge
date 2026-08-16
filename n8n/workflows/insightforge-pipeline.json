@@ -44,7 +44,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const body = ($input.all()[0].json && $input.all()[0].json.body) || {};\nconst job = {\n  jobId: body.jobId || '',\n  businessName: body.businessName || '',\n  industry: body.industry || '',\n  location: body.location || '',\n  recipientEmail: body.recipientEmail || '',\n  websiteUrl: typeof body.websiteUrl === 'string' ? body.websiteUrl : null,\n  competitors: Array.isArray(body.competitors) ? body.competitors : [],\n  targetMarketDescription: typeof body.targetMarketDescription === 'string' ? body.targetMarketDescription : null,\n};\nconst config = {\n  backendBaseUrl: \"http://127.0.0.1:3001\",\n  ollamaUrl: \"http://127.0.0.1:11434\",\n  ollamaModel: \"gemma3:4b\",\n};\nreturn [{ json: { job, config } }];"
+          "jsCode": "const body = ($input.all()[0].json && $input.all()[0].json.body) || {};\nconst job = {\n  jobId: body.jobId || '',\n  businessName: body.businessName || '',\n  industry: body.industry || '',\n  location: body.location || '',\n  recipientEmail: body.recipientEmail || '',\n  websiteUrl: typeof body.websiteUrl === 'string' ? body.websiteUrl : null,\n  competitors: Array.isArray(body.competitors) ? body.competitors : [],\n  targetMarketDescription: typeof body.targetMarketDescription === 'string' ? body.targetMarketDescription : null,\n  customQuestions: (Array.isArray(body.customQuestions) ? body.customQuestions : [])\n    .filter((q) => q && typeof q.question === 'string' && q.question.trim())\n    .slice(0, 10)\n    .map((q) => ({\n      question: String(q.question).trim().slice(0, 300),\n      answer: typeof q.answer === 'string' ? q.answer.trim().slice(0, 1000) : '',\n    })),\n};\nconst config = {\n  backendBaseUrl: \"http://127.0.0.1:3001\",\n  ollamaUrl: \"http://127.0.0.1:11434\",\n  ollamaModel: \"gemma3:4b\",\n};\nreturn [{ json: { job, config } }];"
         }
       },
       {
@@ -334,7 +334,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const ctx = $items('Ollama Healthy?')[0].json;\nconst job = ctx.job, config = ctx.config;\nconst fallbackQueries = [\n  job.businessName + ' ' + job.location,\n  job.businessName + ' reviews',\n  job.businessName + ' ' + job.industry + ' ' + job.location,\n  job.businessName + ' official website',\n  job.businessName + ' competitors',\n  job.businessName + ' news',\n].map((s) => s.trim()).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 6);\n\nconst prompt = 'You are a research planner for a local business intelligence tool.\\n' +\n  'Business name: ' + job.businessName + '\\n' +\n  'Industry: ' + job.industry + '\\n' +\n  'Location: ' + job.location + '\\n' +\n  'Target market: ' + (job.targetMarketDescription || 'not specified') + '\\n\\n' +\n  'Generate up to 6 short, distinct public web search queries (each under 12 words) that would help ' +\n  'research this business\\'s reputation, market position, and competitors. ' +\n  'Respond with ONLY JSON matching the schema, no prose.';\n\nreturn [{ json: {\n  job, config, fallbackQueries,\n  ollamaCall: {\n    stageName: 'planner', ollamaUrl: config.ollamaUrl, model: config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"queries\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1,\"maxItems\":6}},\"required\":[\"queries\"]},\n    numPredict: 150, numCtx: 2048, keepAlive: '15m', requiredKeys: ['queries'], timeoutMs: 1200000,\n  },\n} }];"
+          "jsCode": "const ctx = $items('Ollama Healthy?')[0].json;\nconst job = ctx.job, config = ctx.config;\nconst fallbackQueries = [\n  job.businessName + ' ' + job.location,\n  job.businessName + ' reviews',\n  job.businessName + ' ' + job.industry + ' ' + job.location,\n  job.businessName + ' official website',\n  job.businessName + ' competitors',\n  job.businessName + ' news',\n].map((s) => s.trim()).filter((s, i, arr) => s && arr.indexOf(s) === i).slice(0, 6);\n\nconst prompt = 'You are a research planner for a local business intelligence tool.\\n' +\n  'Business name: ' + job.businessName + '\\n' +\n  'Industry: ' + job.industry + '\\n' +\n  'Location: ' + job.location + '\\n' +\n  'Target market: ' + (job.targetMarketDescription || 'not specified') + '\\n' +\n  (job.customQuestions && job.customQuestions.length\n    ? 'The owner also asked these specific questions -- factor them into your queries where relevant:\\n' +\n      job.customQuestions.map((q) => '- ' + q.question).join('\\n') + '\\n\\n'\n    : '\\n') +\n  'Generate up to 6 short, distinct public web search queries (each under 12 words) that would help ' +\n  'research this business\\'s reputation, market position, and competitors. ' +\n  'Respond with ONLY JSON matching the schema, no prose.';\n\nreturn [{ json: {\n  job, config, fallbackQueries,\n  ollamaCall: {\n    stageName: 'planner', ollamaUrl: config.ollamaUrl, model: config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"queries\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"minItems\":1,\"maxItems\":6}},\"required\":[\"queries\"]},\n    numPredict: 150, numCtx: 2048, keepAlive: '15m', requiredKeys: ['queries'], timeoutMs: 1200000,\n  },\n} }];"
         }
       },
       {
@@ -692,7 +692,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const items = $input.all();\nreturn items.map((it) => {\n  const j = it.json;\n  if (j.__noTargets) return { json: j };\n  if (j.error) return { json: { ok: false, sourceUrl: j.url, sourceType: j.sourceType, reason: 'fetch error: ' + String(j.error.message || j.error) } };\n  const status = j.statusCode || 200;\n  if (status >= 300) return { json: { ok: false, sourceUrl: j.url, sourceType: j.sourceType, reason: 'non-2xx status or redirect not followed: ' + status } };\n  let text = typeof j.data === 'string' ? j.data : JSON.stringify(j.data || '');\n  text = text.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ');\n  text = text.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  text = text.slice(0, 500);\n  return { json: { ok: true, sourceUrl: j.url, sourceType: j.sourceType, text, fetchedAt: new Date().toISOString() } };\n});"
+          "jsCode": "const items = $input.all();\nreturn items.map((it, i) => {\n  const j = it.json;\n  if (j.__noTargets) return { json: j };\n  // Same bug class as the Phase 5 DoH-lookup fix: the 'Fetch Page' HTTP\n  // Request node REPLACES the item's json with the response body, discarding\n  // the url/sourceType fields set upstream by 'Allow Fetch?'. Confirmed live\n  // (finalization custom-questions run): every evidenceSources entry had\n  // sourceUrl=null despite a real successful fetch, which meant NO FACT/\n  // INFERENCE finding could ever pass the Phase 3 source-verification guard\n  // (it requires an exact sourceUrl match against evidenceSources) --\n  // silently capping every real run at 0 findings regardless of fetched\n  // content quality, for the project's entire history. Recover the original\n  // fields via paired-item lookup, fail closed (no sourceUrl -> drop the\n  // item, don't fabricate one) if that lookup ever fails.\n  let orig;\n  try {\n    orig = $('Allow Fetch?').itemMatching(i).json;\n  } catch (e) {\n    return { json: { ok: false, sourceUrl: null, sourceType: null, reason: 'could not recover original fetch target (fail-closed): ' + String((e && e.message) || e) } };\n  }\n  if (j.error) return { json: { ok: false, sourceUrl: orig.url, sourceType: orig.sourceType, reason: 'fetch error: ' + String(j.error.message || j.error) } };\n  const status = j.statusCode || 200;\n  if (status >= 300) return { json: { ok: false, sourceUrl: orig.url, sourceType: orig.sourceType, reason: 'non-2xx status or redirect not followed: ' + status } };\n  let text = typeof j.data === 'string' ? j.data : JSON.stringify(j.data || '');\n  text = text.replace(/<script[\\s\\S]*?<\\/script>/gi, ' ').replace(/<style[\\s\\S]*?<\\/style>/gi, ' ');\n  text = text.replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();\n  text = text.slice(0, 500);\n  return { json: { ok: true, sourceUrl: orig.url, sourceType: orig.sourceType, text, fetchedAt: new Date().toISOString() } };\n});"
         }
       },
       {
@@ -1305,7 +1305,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const ctx = $items('Filter Recommendations By Evidence')[0].json;\nconst factCount = ctx.findings.filter((f) => f.tag === 'FACT').length;\nconst fallbackSummary = 'This report analyzes ' + ctx.job.businessName + ', a ' + ctx.job.industry + ' business in ' + ctx.job.location + '. ' +\n  'It presents ' + ctx.findings.length + ' evidence-tagged finding(s) (' + factCount + ' FACT-tagged) and ' + ctx.recommendations.length +\n  ' evidence-backed strategic recommendation(s).' + (ctx.insufficientEvidence ? ' Public evidence for this business was insufficient; findings and recommendations are limited accordingly.' : '');\nconst prompt = 'Write a concise 2-3 sentence executive summary for a business intelligence report about ' + ctx.job.businessName +\n  ' (' + ctx.job.industry + ', ' + ctx.job.location + '), based on ' + ctx.findings.length + ' findings and ' + ctx.recommendations.length +\n  ' recommendations.' + (ctx.insufficientEvidence ? ' Note that public evidence was insufficient -- say so plainly.' : '') +\n  ' Respond with ONLY JSON matching the schema.';\nreturn [{ json: Object.assign({}, ctx, {\n  fallbackSummary,\n  ollamaCall: {\n    stageName: 'exec_summary', ollamaUrl: ctx.config.ollamaUrl, model: ctx.config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"executiveSummary\":{\"type\":\"string\"}},\"required\":[\"executiveSummary\"]},\n    numPredict: 100, numCtx: 2048, keepAlive: '15m', requiredKeys: ['executiveSummary'], timeoutMs: 1200000,\n  },\n}) }];"
+          "jsCode": "const j = $json;\nconst ctx = Object.assign({}, j.ctx, { customQuestionAnswers: j.customQuestionAnswers || [] });\nconst factCount = ctx.findings.filter((f) => f.tag === 'FACT').length;\nconst fallbackSummary = 'This report analyzes ' + ctx.job.businessName + ', a ' + ctx.job.industry + ' business in ' + ctx.job.location + '. ' +\n  'It presents ' + ctx.findings.length + ' evidence-tagged finding(s) (' + factCount + ' FACT-tagged) and ' + ctx.recommendations.length +\n  ' evidence-backed strategic recommendation(s).' + (ctx.insufficientEvidence ? ' Public evidence for this business was insufficient; findings and recommendations are limited accordingly.' : '');\nconst prompt = 'Write a concise 2-3 sentence executive summary for a business intelligence report about ' + ctx.job.businessName +\n  ' (' + ctx.job.industry + ', ' + ctx.job.location + '), based on ' + ctx.findings.length + ' findings and ' + ctx.recommendations.length +\n  ' recommendations.' + (ctx.insufficientEvidence ? ' Note that public evidence was insufficient -- say so plainly.' : '') +\n  ' Respond with ONLY JSON matching the schema.';\nreturn [{ json: Object.assign({}, ctx, {\n  fallbackSummary,\n  ollamaCall: {\n    stageName: 'exec_summary', ollamaUrl: ctx.config.ollamaUrl, model: ctx.config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"executiveSummary\":{\"type\":\"string\"}},\"required\":[\"executiveSummary\"]},\n    numPredict: 100, numCtx: 2048, keepAlive: '15m', requiredKeys: ['executiveSummary'], timeoutMs: 1200000,\n  },\n}) }];"
         }
       },
       {
@@ -1351,7 +1351,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const result = $input.all()[0].json;\nconst ctx = $items('Build Exec Summary Prompt')[0].json;\nconst noRealEvidence = ctx.insufficientEvidence && ctx.findings.length === 0;\nconst executiveSummary = noRealEvidence ? ctx.fallbackSummary : ((result.ok && result.data && typeof result.data.executiveSummary === 'string' && result.data.executiveSummary.trim())\n  ? result.data.executiveSummary.trim() : ctx.fallbackSummary);\nconst reportJson = {\n  businessName: ctx.job.businessName, industry: ctx.job.industry, location: ctx.job.location,\n  generatedAt: new Date().toISOString(),\n  executiveSummary,\n  insufficientEvidence: !!ctx.insufficientEvidence,\n  findings: ctx.findings,\n  swot: ctx.swot,\n  recommendations: ctx.recommendations,\n  evidenceSourceCount: (ctx.evidenceSources || []).length,\n  rejectedSourceCount: (ctx.rejectedSources || []).length,\n  droppedRecommendationsCount: ctx.droppedRecommendationsCount || 0,\n};\nreturn [{ json: Object.assign({}, ctx, { reportJson }) }];"
+          "jsCode": "const result = $input.all()[0].json;\nconst ctx = $items('Build Exec Summary Prompt')[0].json;\nconst noRealEvidence = ctx.insufficientEvidence && ctx.findings.length === 0;\nconst executiveSummary = noRealEvidence ? ctx.fallbackSummary : ((result.ok && result.data && typeof result.data.executiveSummary === 'string' && result.data.executiveSummary.trim())\n  ? result.data.executiveSummary.trim() : ctx.fallbackSummary);\nconst reportJson = {\n  businessName: ctx.job.businessName, industry: ctx.job.industry, location: ctx.job.location,\n  generatedAt: new Date().toISOString(),\n  executiveSummary,\n  insufficientEvidence: !!ctx.insufficientEvidence,\n  findings: ctx.findings,\n  swot: ctx.swot,\n  recommendations: ctx.recommendations,\n  evidenceSourceCount: (ctx.evidenceSources || []).length,\n  rejectedSourceCount: (ctx.rejectedSources || []).length,\n  droppedRecommendationsCount: ctx.droppedRecommendationsCount || 0,\n  customQuestionAnswers: ctx.customQuestionAnswers || [],\n};\nreturn [{ json: Object.assign({}, ctx, { reportJson }) }];"
         }
       },
       {
@@ -1366,7 +1366,7 @@
         "parameters": {
           "mode": "runOnceForAllItems",
           "language": "javaScript",
-          "jsCode": "const ctx = $json;\nconst r = ctx.reportJson;\nconst issues = [];\nif (!Array.isArray(r.findings)) issues.push('findings missing');\nif (!Array.isArray(r.recommendations)) issues.push('recommendations missing');\nif (typeof r.executiveSummary !== 'string' || !r.executiveSummary.trim()) issues.push('executiveSummary missing');\n\n// Downgrade FACT claims missing a sourceUrl to INFERENCE.\nr.findings = (r.findings || []).map((f) => {\n  if (f.tag === 'FACT' && (!f.sourceUrl || String(f.sourceUrl).trim() === '')) {\n    return Object.assign({}, f, { tag: 'INFERENCE', originalTag: 'FACT', downgradeReason: 'FACT missing sourceUrl' });\n  }\n  return f;\n});\n\nconst REQUIRED = ['observation','evidence','interpretation','action','priority','expectedOutcome','measurement'];\nconst beforeCount = (r.recommendations || []).length;\nr.recommendations = (r.recommendations || []).filter((rec) => REQUIRED.every((f) => typeof rec[f] === 'string' && rec[f].trim().length > 0));\nif (r.recommendations.length !== beforeCount) issues.push('QC dropped ' + (beforeCount - r.recommendations.length) + ' recommendation(s) missing required fields');\n\nconst hardFail = issues.some((i) => i.endsWith('missing') && !i.startsWith('QC dropped'));\nconst noContentAtAll = r.findings.length === 0 && r.recommendations.length === 0 && !r.insufficientEvidence;\nif (noContentAtAll) { issues.push('no findings, no recommendations, and insufficientEvidence not set -- cannot ship an empty report without an honesty flag'); }\n\nr.qcIssues = issues;\nr.qcPassed = !hardFail && !noContentAtAll;\n\nreturn [{ json: Object.assign({}, ctx, { reportJson: r, qcHardFail: hardFail || noContentAtAll }) }];"
+          "jsCode": "const ctx = $json;\nconst r = ctx.reportJson;\nconst issues = [];\nif (!Array.isArray(r.findings)) issues.push('findings missing');\nif (!Array.isArray(r.recommendations)) issues.push('recommendations missing');\nif (typeof r.executiveSummary !== 'string' || !r.executiveSummary.trim()) issues.push('executiveSummary missing');\nconst submittedQuestions = (ctx.job.customQuestions || []);\nconst answeredQuestions = Array.isArray(r.customQuestionAnswers) ? r.customQuestionAnswers : null;\nif (submittedQuestions.length > 0) {\n  if (!answeredQuestions || answeredQuestions.length !== submittedQuestions.length) {\n    issues.push('customQuestionAnswers count does not match submitted customQuestions -- a question would be silently unanswered');\n  } else if (answeredQuestions.some((a) => !a || typeof a.answer !== 'string' || !a.answer.trim())) {\n    issues.push('one or more customQuestionAnswers has an empty answer -- a question would be silently unanswered');\n  }\n}\n\n// Downgrade FACT claims missing a sourceUrl to INFERENCE.\nr.findings = (r.findings || []).map((f) => {\n  if (f.tag === 'FACT' && (!f.sourceUrl || String(f.sourceUrl).trim() === '')) {\n    return Object.assign({}, f, { tag: 'INFERENCE', originalTag: 'FACT', downgradeReason: 'FACT missing sourceUrl' });\n  }\n  return f;\n});\n\nconst REQUIRED = ['observation','evidence','interpretation','action','priority','expectedOutcome','measurement'];\nconst beforeCount = (r.recommendations || []).length;\nr.recommendations = (r.recommendations || []).filter((rec) => REQUIRED.every((f) => typeof rec[f] === 'string' && rec[f].trim().length > 0));\nif (r.recommendations.length !== beforeCount) issues.push('QC dropped ' + (beforeCount - r.recommendations.length) + ' recommendation(s) missing required fields');\n\nconst hardFail = issues.some((i) => (i.endsWith('missing') || i.includes('unanswered')) && !i.startsWith('QC dropped'));\nconst noContentAtAll = r.findings.length === 0 && r.recommendations.length === 0 && !r.insufficientEvidence;\nif (noContentAtAll) { issues.push('no findings, no recommendations, and insufficientEvidence not set -- cannot ship an empty report without an honesty flag'); }\n\nr.qcIssues = issues;\nr.qcPassed = !hardFail && !noContentAtAll;\n\nreturn [{ json: Object.assign({}, ctx, { reportJson: r, qcHardFail: hardFail || noContentAtAll }) }];"
         }
       },
       {
@@ -1658,6 +1658,116 @@
         ],
         "id": "n8n-detempty-analyst-01",
         "name": "Deterministic Empty Analyst Result"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "const ctx = $items('Filter Recommendations By Evidence')[0].json;\nconst questions = (ctx.job.customQuestions || []);\nconst findingsText = ctx.findings.length === 0 ? '(no findings)' : ctx.findings.map((f) => '- [' + f.tag + '] ' + f.claim + (f.sourceUrl ? ' (source: ' + f.sourceUrl + ')' : '')).join('\\n');\nconst qBlock = questions.map((q, i) => (i + 1) + '. Question: ' + q.question + (q.answer ? '\\n   Owner-provided context (their own claim, NOT verified -- use only as background): ' + q.answer : '')).join('\\n\\n');\nconst prompt = 'You are answering specific questions the business owner asked, for a business intelligence report about ' + ctx.job.businessName + ' (' + ctx.job.industry + ', ' + ctx.job.location + ').\\n\\n' +\n  'Findings (verified evidence):\\n' + findingsText + '\\n\\n' +\n  'Questions:\\n' + qBlock + '\\n\\n' +\n  'For each question, answer grounded in the Findings above where possible. Owner-provided context is unverified background only, never treat it as a confirmed fact. ' +\n  'If the findings do not contain enough information to answer confidently, say so plainly and suggest the most useful next step rather than guessing. ' +\n  'Tag each answer basis as one of: FACT (directly supported by a tagged finding), INFERENCE (a reasonable conclusion from findings), ASSUMPTION (based only on owner-provided context, not verified evidence), or INSUFFICIENT_EVIDENCE. ' +\n  'Respond with ONLY JSON matching the schema, with exactly ' + questions.length + ' items in the SAME ORDER as the questions listed above.';\nreturn [{ json: Object.assign({}, ctx, {\n  hasQuestions: questions.length > 0,\n  ollamaCall: {\n    stageName: 'question_answers', ollamaUrl: ctx.config.ollamaUrl, model: ctx.config.ollamaModel,\n    prompt, schema: {\"type\":\"object\",\"properties\":{\"answers\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"answer\":{\"type\":\"string\"},\"basis\":{\"type\":\"string\",\"enum\":[\"FACT\",\"INFERENCE\",\"ASSUMPTION\",\"INSUFFICIENT_EVIDENCE\"]}},\"required\":[\"answer\",\"basis\"]}}},\"required\":[\"answers\"]},\n    numPredict: 350, numCtx: 4096, keepAlive: '15m', requiredKeys: ['answers'], timeoutMs: 2400000,\n  },\n}) }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-buildqaprompt-01",
+        "name": "Build Question Answers Prompt"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "n8n-cond-hasq01",
+                "leftValue": "={{ $json.hasQuestions }}",
+                "rightValue": true,
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-hasquestionsif-01",
+        "name": "Has Custom Questions?"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "return [{ json: $json.ollamaCall }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-prepareqacall-01",
+        "name": "Prepare QA Call"
+      },
+      {
+        "parameters": {
+          "source": "database",
+          "workflowId": "IFcallollamasafe01",
+          "mode": "once",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.executeWorkflow",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-callollamaqa-01",
+        "name": "Call Ollama Safely (QuestionAnswers)"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "const result = $input.all()[0].json;\nconst ctx = $items('Build Question Answers Prompt')[0].json;\nconst questions = ctx.job.customQuestions || [];\nconst rawAnswers = (result.ok && result.data && Array.isArray(result.data.answers)) ? result.data.answers : [];\nconst VALID_BASIS = ['FACT', 'INFERENCE', 'ASSUMPTION', 'INSUFFICIENT_EVIDENCE'];\n// Guarantees every submitted question gets a real entry, in order, never\n// silently dropped -- a hard product requirement. Matched by index rather\n// than trusting the model to echo question text back correctly; any\n// missing/malformed entry gets a deterministic fallback instead of being\n// omitted.\nconst customQuestionAnswers = questions.map((q, i) => {\n  const a = rawAnswers[i];\n  const validAnswer = a && typeof a.answer === 'string' && a.answer.trim().length > 0;\n  const validBasis = a && typeof a.basis === 'string' && VALID_BASIS.includes(a.basis);\n  if (validAnswer && validBasis) {\n    return { question: q.question, answer: a.answer.trim(), basis: a.basis };\n  }\n  return { question: q.question, answer: 'This question could not be answered from the evidence gathered for this report.', basis: 'INSUFFICIENT_EVIDENCE' };\n});\nreturn [{ json: { customQuestionAnswers, ctx } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-resolveqaresult-01",
+        "name": "Resolve QA Result"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "const ctx = $json;\nreturn [{ json: { customQuestionAnswers: [], ctx } }];"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "n8n-detemptyqa-01",
+        "name": "Deterministic Empty QA Result"
       }
     ],
     "connections": {
@@ -2275,7 +2385,7 @@
         "main": [
           [
             {
-              "node": "Build Exec Summary Prompt",
+              "node": "Build Question Answers Prompt",
               "type": "main",
               "index": 0
             }
@@ -2440,6 +2550,79 @@
           [
             {
               "node": "Analyst OK?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Question Answers Prompt": {
+        "main": [
+          [
+            {
+              "node": "Has Custom Questions?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Has Custom Questions?": {
+        "main": [
+          [
+            {
+              "node": "Prepare QA Call",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Deterministic Empty QA Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Prepare QA Call": {
+        "main": [
+          [
+            {
+              "node": "Call Ollama Safely (QuestionAnswers)",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Call Ollama Safely (QuestionAnswers)": {
+        "main": [
+          [
+            {
+              "node": "Resolve QA Result",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Resolve QA Result": {
+        "main": [
+          [
+            {
+              "node": "Build Exec Summary Prompt",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Deterministic Empty QA Result": {
+        "main": [
+          [
+            {
+              "node": "Build Exec Summary Prompt",
               "type": "main",
               "index": 0
             }

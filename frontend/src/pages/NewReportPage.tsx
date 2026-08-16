@@ -1,7 +1,13 @@
 import { useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError, createReport, isValidationFailedBody } from '../api/client';
-import { validateNewReportForm, type NewReportFormValues } from '../validation';
+import {
+  validateNewReportForm,
+  MAX_CUSTOM_QUESTIONS,
+  MAX_CUSTOM_QUESTION_LENGTH,
+  MAX_CUSTOM_ANSWER_LENGTH,
+  type NewReportFormValues,
+} from '../validation';
 
 const initialValues: NewReportFormValues = {
   businessName: '',
@@ -11,6 +17,7 @@ const initialValues: NewReportFormValues = {
   websiteUrl: '',
   competitors: [],
   targetMarketDescription: '',
+  customQuestions: [],
 };
 
 const inputClass =
@@ -57,6 +64,25 @@ export default function NewReportPage() {
     }
   }
 
+  function addCustomQuestion() {
+    if (values.customQuestions.length >= MAX_CUSTOM_QUESTIONS) return;
+    setField('customQuestions', [...values.customQuestions, { question: '', answer: '' }]);
+  }
+
+  function removeCustomQuestion(index: number) {
+    setField(
+      'customQuestions',
+      values.customQuestions.filter((_, i) => i !== index),
+    );
+  }
+
+  function updateCustomQuestion(index: number, field: 'question' | 'answer', value: string) {
+    setField(
+      'customQuestions',
+      values.customQuestions.map((cq, i) => (i === index ? { ...cq, [field]: value } : cq)),
+    );
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setSubmitError(null);
@@ -69,6 +95,14 @@ export default function NewReportPage() {
     setErrors({});
     setSubmitting(true);
 
+    // Drop pairs the user added but never filled in (empty question + empty
+    // answer) rather than erroring on them -- validation above already
+    // caught the "answer with no question" case, so anything left with an
+    // empty question here is safe to silently omit.
+    const cleanedCustomQuestions = values.customQuestions
+      .map((cq) => ({ question: cq.question.trim(), answer: cq.answer.trim() }))
+      .filter((cq) => cq.question.length > 0);
+
     try {
       const job = await createReport({
         businessName: values.businessName.trim(),
@@ -78,6 +112,7 @@ export default function NewReportPage() {
         websiteUrl: values.websiteUrl.trim() || undefined,
         competitors: values.competitors,
         targetMarketDescription: values.targetMarketDescription.trim() || undefined,
+        customQuestions: cleanedCustomQuestions.length > 0 ? cleanedCustomQuestions : undefined,
       });
       navigate(`/reports/${job.id}`);
     } catch (err) {
@@ -283,6 +318,105 @@ export default function NewReportPage() {
             onChange={(e) => setField('targetMarketDescription', e.target.value)}
             className={inputClass}
           />
+        </div>
+
+        <div>
+          <div className="flex items-baseline justify-between gap-2">
+            <label className={labelClass} id="customQuestions-label">
+              Custom Questions <span className="font-normal text-slate-500">(optional)</span>
+            </label>
+            <span className="text-xs text-slate-500" aria-live="polite">
+              {values.customQuestions.length} / {MAX_CUSTOM_QUESTIONS} questions
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            Ask anything you&rsquo;d like the report to cover. Leave an answer blank and
+            we&rsquo;ll try to research it.
+          </p>
+          {errors.customQuestions && (
+            <p className={errorTextClass} role="alert">
+              {errors.customQuestions}
+            </p>
+          )}
+
+          {values.customQuestions.length > 0 && (
+            <div className="mt-3 space-y-4" aria-labelledby="customQuestions-label">
+              {values.customQuestions.map((cq, i) => {
+                const questionError = errors[`customQuestions.${i}.question`];
+                const answerError = errors[`customQuestions.${i}.answer`];
+                const questionId = `customQuestion-${i}-question`;
+                const answerId = `customQuestion-${i}-answer`;
+                return (
+                  <div key={i} className="relative rounded-md border border-slate-300 p-3 pr-10">
+                    <button
+                      type="button"
+                      onClick={() => removeCustomQuestion(i)}
+                      aria-label={`Remove question ${i + 1}`}
+                      className="absolute right-2 top-2 rounded-full px-2 py-0.5 text-slate-600 outline-none hover:bg-slate-300 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-indigo-500"
+                    >
+                      &times;
+                    </button>
+
+                    <label htmlFor={questionId} className={labelClass}>
+                      Question {i + 1} <span aria-hidden="true">*</span>
+                      <span className="sr-only">(required)</span>
+                    </label>
+                    <input
+                      id={questionId}
+                      name={questionId}
+                      type="text"
+                      maxLength={MAX_CUSTOM_QUESTION_LENGTH}
+                      placeholder="e.g. What is our biggest opportunity this quarter?"
+                      value={cq.question}
+                      onChange={(e) => updateCustomQuestion(i, 'question', e.target.value)}
+                      className={questionError ? errorInputClass : inputClass}
+                      aria-invalid={Boolean(questionError)}
+                      aria-describedby={questionError ? `${questionId}-error` : undefined}
+                    />
+                    {questionError && (
+                      <p id={`${questionId}-error`} className={errorTextClass} role="alert">
+                        {questionError}
+                      </p>
+                    )}
+
+                    <label htmlFor={answerId} className={`${labelClass} mt-3`}>
+                      Your answer{' '}
+                      <span className="font-normal text-slate-500">
+                        (optional — if you don&rsquo;t know, leave blank and we&rsquo;ll try to
+                        research it)
+                      </span>
+                    </label>
+                    <textarea
+                      id={answerId}
+                      name={answerId}
+                      rows={2}
+                      maxLength={MAX_CUSTOM_ANSWER_LENGTH}
+                      value={cq.answer}
+                      onChange={(e) => updateCustomQuestion(i, 'answer', e.target.value)}
+                      className={answerError ? errorInputClass : inputClass}
+                      aria-invalid={Boolean(answerError)}
+                      aria-describedby={answerError ? `${answerId}-error` : undefined}
+                    />
+                    {answerError && (
+                      <p id={`${answerId}-error`} className={errorTextClass} role="alert">
+                        {answerError}
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {values.customQuestions.length < MAX_CUSTOM_QUESTIONS && (
+            <button
+              type="button"
+              onClick={addCustomQuestion}
+              className="mt-3 shrink-0 rounded-md border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 outline-none hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+            >
+              Add question
+            </button>
+          )}
         </div>
 
         {submitError && (

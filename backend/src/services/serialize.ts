@@ -10,6 +10,7 @@ export function serializeJobSummary(row: ReportJobRow) {
     websiteUrl: row.website_url,
     competitors: JSON.parse(row.competitors_json) as string[],
     targetMarketDescription: row.target_market_description,
+    customQuestions: JSON.parse(row.custom_questions_json) as { question: string; answer: string }[],
     status: row.status,
     failedStage: row.failed_stage,
     errorCode: row.error_code,

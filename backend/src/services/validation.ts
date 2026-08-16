@@ -1,3 +1,8 @@
+export interface CustomQuestion {
+  question: string;
+  answer: string;
+}
+
 export interface CreateReportInput {
   businessName: string;
   industry: string;
@@ -6,7 +11,12 @@ export interface CreateReportInput {
   websiteUrl?: string | null;
   competitors?: string[];
   targetMarketDescription?: string | null;
+  customQuestions?: CustomQuestion[];
 }
+
+const MAX_CUSTOM_QUESTIONS = 10;
+const MAX_QUESTION_LENGTH = 300;
+const MAX_ANSWER_LENGTH = 1000;
 
 export interface FieldErrors {
   [field: string]: string;
@@ -89,6 +99,43 @@ export function validateCreateReportInput(
     }
   }
 
+  let customQuestions: CustomQuestion[] = [];
+  if (b.customQuestions !== undefined && b.customQuestions !== null) {
+    if (!Array.isArray(b.customQuestions)) {
+      errors.customQuestions = 'customQuestions must be an array';
+    } else if (b.customQuestions.length > MAX_CUSTOM_QUESTIONS) {
+      errors.customQuestions = `customQuestions must contain at most ${MAX_CUSTOM_QUESTIONS} items`;
+    } else {
+      const cleaned: CustomQuestion[] = [];
+      b.customQuestions.forEach((raw, i) => {
+        if (typeof raw !== 'object' || raw === null) {
+          errors[`customQuestions[${i}]`] = 'must be an object with question/answer';
+          return;
+        }
+        const item = raw as Record<string, unknown>;
+        if (!isNonEmptyString(item.question)) {
+          errors[`customQuestions[${i}].question`] = 'question is required and must be a non-empty string';
+        } else if (item.question.trim().length > MAX_QUESTION_LENGTH) {
+          errors[`customQuestions[${i}].question`] = `question must be at most ${MAX_QUESTION_LENGTH} characters`;
+        }
+        let answer = '';
+        if (item.answer !== undefined && item.answer !== null && item.answer !== '') {
+          if (typeof item.answer !== 'string') {
+            errors[`customQuestions[${i}].answer`] = 'answer must be a string';
+          } else if (item.answer.trim().length > MAX_ANSWER_LENGTH) {
+            errors[`customQuestions[${i}].answer`] = `answer must be at most ${MAX_ANSWER_LENGTH} characters`;
+          } else {
+            answer = item.answer.trim();
+          }
+        }
+        if (isNonEmptyString(item.question) && item.question.trim().length <= MAX_QUESTION_LENGTH) {
+          cleaned.push({ question: item.question.trim(), answer });
+        }
+      });
+      customQuestions = cleaned;
+    }
+  }
+
   if (Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
@@ -103,6 +150,7 @@ export function validateCreateReportInput(
       websiteUrl,
       competitors,
       targetMarketDescription,
+      customQuestions,
     },
   };
 }

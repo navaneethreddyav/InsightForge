@@ -38,6 +38,7 @@ export async function triggerPipeline(jobId: string): Promise<void> {
     websiteUrl: job.website_url,
     competitors: JSON.parse(job.competitors_json) as string[],
     targetMarketDescription: job.target_market_description,
+    customQuestions: JSON.parse(job.custom_questions_json) as { question: string; answer: string }[],
   };
 
   const controller = new AbortController();

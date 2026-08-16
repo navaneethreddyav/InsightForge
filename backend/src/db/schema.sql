@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS report_jobs (
   website_url                 TEXT,
   competitors_json            TEXT NOT NULL DEFAULT '[]', -- JSON-encoded string[]
   target_market_description   TEXT,
+  custom_questions_json        TEXT NOT NULL DEFAULT '[]', -- JSON-encoded {question,answer}[], 0-10 items
 
   -- State machine
   status                       TEXT NOT NULL DEFAULT 'queued' CHECK (status IN (

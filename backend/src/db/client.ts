@@ -32,3 +32,7 @@ const reportJobsColumns = db.prepare('PRAGMA table_info(report_jobs)').all() as 
 if (!reportJobsColumns.some((c) => c.name === 'email_error')) {
   db.exec('ALTER TABLE report_jobs ADD COLUMN email_error TEXT');
 }
+// Same migration need for the custom-questions feature added post-launch.
+if (!reportJobsColumns.some((c) => c.name === 'custom_questions_json')) {
+  db.exec("ALTER TABLE report_jobs ADD COLUMN custom_questions_json TEXT NOT NULL DEFAULT '[]'");
+}

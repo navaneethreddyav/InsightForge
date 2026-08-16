@@ -11,7 +11,7 @@
 // FACT/INFERENCE sourceUrls; it does not sanitize claim text). Never
 // interpolate a field into the HTML strings below without esc()/escAttr().
 
-import type { ReportFinding, ReportJson, ReportRecommendation } from './types.js';
+import type { CustomQuestionAnswer, ReportFinding, ReportJson, ReportRecommendation } from './types.js';
 
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
@@ -197,6 +197,41 @@ function renderRecommendationsSection(recs: ReportRecommendation[], droppedCount
     </section>`;
 }
 
+const BASIS_LABEL: Record<string, string> = {
+  FACT: 'Fact-based',
+  INFERENCE: 'Inference',
+  ASSUMPTION: 'Assumption (from your context)',
+  INSUFFICIENT_EVIDENCE: 'Insufficient evidence',
+};
+const BASIS_CLASS: Record<string, string> = {
+  FACT: 'tag-fact',
+  INFERENCE: 'tag-inference',
+  ASSUMPTION: 'tag-assumption',
+  INSUFFICIENT_EVIDENCE: 'tag-insufficient',
+};
+
+function renderQuestionAnswer(qa: CustomQuestionAnswer): string {
+  const basisClass = BASIS_CLASS[qa.basis] ?? 'tag-inference';
+  const basisLabel = BASIS_LABEL[qa.basis] ?? esc(qa.basis);
+  return `
+    <div class="qa-item">
+      <p class="qa-question">${esc(qa.question)}</p>
+      <p class="qa-answer">${esc(qa.answer)}</p>
+      <span class="tag ${basisClass}">${basisLabel}</span>
+    </div>`;
+}
+
+function renderCustomQuestionsSection(answers: CustomQuestionAnswer[]): string {
+  if (answers.length === 0) return '';
+  return `
+    <section class="section" id="your-questions">
+      <h2>Your Questions</h2>
+      <div class="qa-list">
+        ${answers.map(renderQuestionAnswer).join('')}
+      </div>
+    </section>`;
+}
+
 function renderStatTile(value: number, label: string): string {
   return `<div class="stat-tile"><div class="stat-value">${esc(value)}</div><div class="stat-label">${esc(label)}</div></div>`;
 }
@@ -297,6 +332,12 @@ const STYLES = `
   .tag-fact { background: var(--fact-bg); color: var(--fact-ink); }
   .tag-inference { background: var(--inference-bg); color: var(--inference-ink); }
   .tag-assumption { background: var(--assumption-bg); color: var(--assumption-ink); }
+  .tag-insufficient { background: var(--bg-soft); color: var(--ink-soft); }
+
+  .qa-list { display: flex; flex-direction: column; gap: 14px; }
+  .qa-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
+  .qa-question { margin: 0 0 6px; font-weight: 700; font-size: 13.5px; color: var(--ink); }
+  .qa-answer { margin: 0 0 8px; font-size: 13px; }
 
   .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .swot-quadrant { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
@@ -377,6 +418,7 @@ export function renderReportHtml(report: ReportJson): string {
     ${renderFindingsSection(report.findings)}
     ${renderSwotSection(report.swot)}
     ${renderRecommendationsSection(report.recommendations, report.droppedRecommendationsCount)}
+    ${renderCustomQuestionsSection(report.customQuestionAnswers)}
 
     <footer class="footer">
       <span>InsightForge &mdash; ₹0-cost local business intelligence</span>

@@ -25,6 +25,14 @@ export interface ReportSwot {
   threats: string[];
 }
 
+export type CustomQuestionBasis = 'FACT' | 'INFERENCE' | 'ASSUMPTION' | 'INSUFFICIENT_EVIDENCE';
+
+export interface CustomQuestionAnswer {
+  question: string;
+  answer: string;
+  basis: CustomQuestionBasis;
+}
+
 export type RecommendationPriority = string; // e.g. "High" | "Medium" | "Low"
 
 export interface ReportRecommendation {
@@ -50,6 +58,7 @@ export interface ReportJson {
   evidenceSourceCount: number;
   rejectedSourceCount: number;
   droppedRecommendationsCount: number;
+  customQuestionAnswers: CustomQuestionAnswer[];
   // Added by the Quality Controller node; optional here since older
   // payloads / fixtures may not set them.
   qcIssues?: string[];
@@ -151,6 +160,28 @@ export function validateReportJson(input: unknown): ReportJsonValidation {
         if (typeof recommendation[field] !== 'string' || !(recommendation[field] as string).trim()) {
           errors[`recommendations[${i}].${field}`] = `${field} is required`;
         }
+      }
+    }
+  }
+
+  const VALID_BASIS: CustomQuestionBasis[] = ['FACT', 'INFERENCE', 'ASSUMPTION', 'INSUFFICIENT_EVIDENCE'];
+  if (!Array.isArray(r.customQuestionAnswers)) {
+    errors.customQuestionAnswers = 'customQuestionAnswers must be an array (empty if no questions were submitted)';
+  } else {
+    for (const [i, a] of r.customQuestionAnswers.entries()) {
+      if (typeof a !== 'object' || a === null) {
+        errors[`customQuestionAnswers[${i}]`] = 'must be an object';
+        continue;
+      }
+      const item = a as Record<string, unknown>;
+      if (typeof item.question !== 'string' || !item.question.trim()) {
+        errors[`customQuestionAnswers[${i}].question`] = 'question is required';
+      }
+      if (typeof item.answer !== 'string' || !item.answer.trim()) {
+        errors[`customQuestionAnswers[${i}].answer`] = 'answer is required';
+      }
+      if (typeof item.basis !== 'string' || !VALID_BASIS.includes(item.basis as CustomQuestionBasis)) {
+        errors[`customQuestionAnswers[${i}].basis`] = `basis must be one of: ${VALID_BASIS.join(', ')}`;
       }
     }
   }

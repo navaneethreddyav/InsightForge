@@ -22,6 +22,7 @@ export interface ReportJobRow {
   website_url: string | null;
   competitors_json: string;
   target_market_description: string | null;
+  custom_questions_json: string;
   status: JobStatus;
   failed_stage: string | null;
   error_code: string | null;
@@ -43,6 +44,11 @@ export interface JobEventRow {
   created_at: string;
 }
 
+export interface CustomQuestionInput {
+  question: string;
+  answer: string;
+}
+
 export interface NewJobInput {
   businessName: string;
   industry: string;
@@ -51,6 +57,7 @@ export interface NewJobInput {
   websiteUrl?: string | null;
   competitors?: string[];
   targetMarketDescription?: string | null;
+  customQuestions?: CustomQuestionInput[];
 }
 
 const insertJobStmt = db.prepare<[
@@ -62,11 +69,12 @@ const insertJobStmt = db.prepare<[
   string | null, // website_url
   string, // competitors_json
   string | null, // target_market_description
+  string, // custom_questions_json
 ]>(`
   INSERT INTO report_jobs (
     id, business_name, industry, location, recipient_email,
-    website_url, competitors_json, target_market_description
-  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    website_url, competitors_json, target_market_description, custom_questions_json
+  ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 `);
 
 export function insertJob(input: NewJobInput): ReportJobRow {
@@ -80,6 +88,7 @@ export function insertJob(input: NewJobInput): ReportJobRow {
     input.websiteUrl ?? null,
     JSON.stringify(input.competitors ?? []),
     input.targetMarketDescription ?? null,
+    JSON.stringify(input.customQuestions ?? []),
   );
   return getJobById(id)!;
 }

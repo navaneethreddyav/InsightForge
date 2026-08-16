@@ -42,6 +42,11 @@ export interface JobWithEvents extends Job {
   events: JobEvent[];
 }
 
+export interface CustomQuestionInput {
+  question: string;
+  answer: string;
+}
+
 export interface CreateReportInput {
   businessName: string;
   industry: string;
@@ -50,6 +55,7 @@ export interface CreateReportInput {
   websiteUrl?: string;
   competitors?: string[];
   targetMarketDescription?: string;
+  customQuestions?: CustomQuestionInput[];
 }
 
 export interface ValidationFailedResponse {
