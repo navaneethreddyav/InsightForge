@@ -1,0 +1,141 @@
+[
+  {
+    "updatedAt": "2026-08-15T12:43:55.000Z",
+    "createdAt": "2026-08-15T12:43:44.998Z",
+    "id": "IFerrorworkflow0001",
+    "name": "InsightForge - Error Workflow",
+    "description": null,
+    "active": true,
+    "isArchived": false,
+    "nodes": [
+      {
+        "id": "n8n-ErrorTrigger-0017",
+        "name": "Error Trigger",
+        "type": "n8n-nodes-base.errorTrigger",
+        "typeVersion": 1,
+        "position": [
+          0,
+          0
+        ],
+        "parameters": {}
+      },
+      {
+        "id": "n8n-BuildFailure-0018",
+        "name": "Build Failure Payload",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          220,
+          0
+        ],
+        "parameters": {
+          "mode": "runOnceForAllItems",
+          "language": "javaScript",
+          "jsCode": "const err = $input.all()[0].json;\nconst exec = (err && err.execution) || {};\nconst wfData = (exec.mode ? exec : (err.workflow || {}));\nlet jobId = 'unknown';\ntry {\n  const lastNodeData = exec.lastNodeExecuted;\n  jobId = (err.job && err.job.jobId) || 'unknown';\n} catch (e) {}\nreturn [{ json: {\n  backendBaseUrl: \"http://127.0.0.1:3001\",\n  jobId,\n  errorMessage: JSON.stringify(err).slice(0, 1000),\n} }];"
+        }
+      },
+      {
+        "id": "n8n-Callbackunha-0019",
+        "name": "Callback: unhandled_exception failure",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          440,
+          0
+        ],
+        "parameters": {
+          "method": "POST",
+          "url": "={{ $json.backendBaseUrl }}/api/internal/reports/{{ $json.jobId }}/callback",
+          "options": {
+            "timeout": 8000,
+            "redirect": {
+              "redirect": {
+                "followRedirects": true
+              }
+            }
+          },
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({ type: 'failure', stage: 'unknown', errorCode: 'unhandled_exception', errorMessage: 'Unhandled exception in InsightForge Pipeline: ' + $json.errorMessage }) }}",
+          "sendHeaders": true,
+          "specifyHeaders": "keypair",
+          "headerParameters": {
+            "parameters": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          },
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth"
+        },
+        "continueOnFail": true,
+        "credentials": {
+          "httpHeaderAuth": {
+            "id": "IFinternaltokencred1",
+            "name": "InsightForge Internal Callback Token"
+          }
+        }
+      }
+    ],
+    "connections": {
+      "Error Trigger": {
+        "main": [
+          [
+            {
+              "node": "Build Failure Payload",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Build Failure Payload": {
+        "main": [
+          [
+            {
+              "node": "Callback: unhandled_exception failure",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    },
+    "staticData": null,
+    "meta": null,
+    "pinData": {},
+    "versionId": "54e58d66-3997-4ba6-b97c-858d6cd4680f",
+    "activeVersionId": "54e58d66-3997-4ba6-b97c-858d6cd4680f",
+    "versionCounter": 1,
+    "triggerCount": 0,
+    "tags": [],
+    "shared": [
+      {
+        "updatedAt": "2026-08-15T12:43:44.999Z",
+        "createdAt": "2026-08-15T12:43:44.999Z",
+        "role": "workflow:owner",
+        "workflowId": "IFerrorworkflow0001",
+        "projectId": "LCehQRaq1NrXtLFp",
+        "project": {
+          "updatedAt": "2026-06-30T06:23:18.081Z",
+          "createdAt": "2026-06-30T06:18:14.179Z",
+          "id": "LCehQRaq1NrXtLFp",
+          "name": "Navaneeth Reddy A V  <navaneethreddyav@gmail.com>",
+          "type": "personal",
+          "icon": null,
+          "description": null,
+          "creatorId": "c1219931-ad55-4ee4-906b-4734c8b94924"
+        }
+      }
+    ],
+    "versionMetadata": {
+      "name": null,
+      "description": null
+    }
+  }
+]

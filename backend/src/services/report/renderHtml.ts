@@ -1,0 +1,388 @@
+// Real report HTML template (Phase 4). Replaces the interim n8n-side
+// "Render Report HTML" Code node (see docs/decisions.md "Phase 3 real-run
+// findings" -- that node was always meant to be superseded here, per the
+// existing "backend owns PDF generation and email, not n8n" decision).
+//
+// Security: every interpolated value is passed through escapeHtml() before
+// being placed in the document -- business fields and LLM-generated text
+// (findings, SWOT bullets, recommendation prose) can all contain scraped
+// web content that survived as far as this stage even after the Phase 3
+// prompt-injection code-level guard (that guard only drops fabricated
+// FACT/INFERENCE sourceUrls; it does not sanitize claim text). Never
+// interpolate a field into the HTML strings below without esc()/escAttr().
+
+import type { ReportFinding, ReportJson, ReportRecommendation } from './types.js';
+
+export function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+// Same escaping is safe for use inside an HTML attribute (href, title) --
+// quotes are already covered above.
+const escAttr = escapeHtml;
+const esc = escapeHtml;
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return esc(iso);
+  return d.toLocaleString('en-IN', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+  });
+}
+
+const TAG_LABEL: Record<string, string> = {
+  FACT: 'Fact',
+  INFERENCE: 'Inference',
+  ASSUMPTION: 'Assumption',
+};
+
+const TAG_CLASS: Record<string, string> = {
+  FACT: 'tag-fact',
+  INFERENCE: 'tag-inference',
+  ASSUMPTION: 'tag-assumption',
+};
+
+// HTML-escaping a URL (escAttr) neutralizes quotes/angle-brackets but does
+// NOT validate the scheme -- confirmed in review: a sourceUrl of
+// "javascript:alert(1)" survives escaping intact and becomes a live,
+// clickable href. ASSUMPTION-tagged findings aren't covered by the Phase 3
+// code-level guard that restricts FACT/INFERENCE sourceUrls to actually-
+// fetched sources, so a crafted sourceUrl can reach this renderer. Only
+// render as a clickable link when the scheme is http/https; otherwise show
+// the (still-escaped) text with no link, same as "no source recorded".
+function isSafeLinkUrl(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function renderFinding(f: ReportFinding): string {
+  const tagClass = TAG_CLASS[f.tag] ?? 'tag-inference';
+  const tagLabel = TAG_LABEL[f.tag] ?? esc(f.tag);
+  const sourceHtml = f.sourceUrl
+    ? isSafeLinkUrl(f.sourceUrl)
+      ? `<a class="finding-source" href="${escAttr(f.sourceUrl)}">${esc(f.sourceUrl)}</a>${
+          f.date ? ` <span class="finding-date">(${esc(f.date)})</span>` : ''
+        }`
+      : `<span class="finding-source">${esc(f.sourceUrl)}</span>${
+          f.date ? ` <span class="finding-date">(${esc(f.date)})</span>` : ''
+        }`
+    : '<span class="finding-source finding-source--none">No source URL recorded</span>';
+  const downgradeNote =
+    f.originalTag && f.downgradeReason
+      ? `<div class="finding-downgrade">Downgraded from ${esc(f.originalTag)}: ${esc(f.downgradeReason)}</div>`
+      : '';
+  return `
+    <li class="finding-item">
+      <span class="tag ${tagClass}">${tagLabel}</span>
+      <div class="finding-body">
+        <p class="finding-claim">${esc(f.claim)}</p>
+        <p class="finding-meta">${sourceHtml}</p>
+        ${downgradeNote}
+      </div>
+    </li>`;
+}
+
+function renderFindingsSection(findings: ReportFinding[]): string {
+  if (findings.length === 0) {
+    return `
+      <section class="section" id="findings">
+        <h2>Findings</h2>
+        <div class="empty-note">
+          No findings could be substantiated from publicly available evidence for this run.
+          This is reported honestly rather than filled in with unverified content.
+        </div>
+      </section>`;
+  }
+  return `
+    <section class="section" id="findings">
+      <h2>Findings</h2>
+      <ul class="findings-list">
+        ${findings.map(renderFinding).join('')}
+      </ul>
+    </section>`;
+}
+
+function renderSwotList(items: string[], emptyLabel: string): string {
+  if (items.length === 0) {
+    return `<p class="swot-empty">${esc(emptyLabel)}</p>`;
+  }
+  return `<ul class="swot-list">${items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
+}
+
+function renderSwotSection(swot: ReportJson['swot']): string {
+  const quadrants: Array<{ key: keyof ReportJson['swot']; label: string; cls: string }> = [
+    { key: 'strengths', label: 'Strengths', cls: 'swot-strengths' },
+    { key: 'weaknesses', label: 'Weaknesses', cls: 'swot-weaknesses' },
+    { key: 'opportunities', label: 'Opportunities', cls: 'swot-opportunities' },
+    { key: 'threats', label: 'Threats', cls: 'swot-threats' },
+  ];
+  return `
+    <section class="section" id="swot">
+      <h2>SWOT Analysis</h2>
+      <div class="swot-grid">
+        ${quadrants
+          .map(
+            (q) => `
+          <div class="swot-quadrant ${q.cls}">
+            <h3>${q.label}</h3>
+            ${renderSwotList(swot[q.key] ?? [], 'None identified from available evidence.')}
+          </div>`,
+          )
+          .join('')}
+      </div>
+    </section>`;
+}
+
+const PRIORITY_CLASS: Record<string, string> = {
+  high: 'priority-high',
+  medium: 'priority-medium',
+  low: 'priority-low',
+};
+
+function renderRecommendation(rec: ReportRecommendation, index: number): string {
+  const priorityKey = String(rec.priority ?? '').toLowerCase();
+  const priorityClass = PRIORITY_CLASS[priorityKey] ?? 'priority-default';
+  return `
+    <article class="rec-card">
+      <header class="rec-header">
+        <span class="rec-index">${index + 1}</span>
+        <h3 class="rec-action">${esc(rec.action)}</h3>
+        <span class="badge ${priorityClass}">${esc(rec.priority)} priority</span>
+      </header>
+      <dl class="rec-body">
+        <dt>Observation</dt><dd>${esc(rec.observation)}</dd>
+        <dt>Evidence</dt><dd>${esc(rec.evidence)}</dd>
+        <dt>Interpretation</dt><dd>${esc(rec.interpretation)}</dd>
+        <dt>Action</dt><dd>${esc(rec.action)}</dd>
+        <dt>Expected Outcome</dt><dd>${esc(rec.expectedOutcome)}</dd>
+        <dt>Measurement</dt><dd>${esc(rec.measurement)}</dd>
+      </dl>
+    </article>`;
+}
+
+function renderRecommendationsSection(recs: ReportRecommendation[], droppedCount: number): string {
+  const droppedNote =
+    droppedCount > 0
+      ? `<p class="dropped-note">${esc(droppedCount)} candidate recommendation(s) were discarded by quality control for missing required fields.</p>`
+      : '';
+  if (recs.length === 0) {
+    return `
+      <section class="section" id="recommendations">
+        <h2>Strategic Recommendations</h2>
+        <div class="empty-note">
+          No recommendations could be produced from verifiable evidence for this run.
+          InsightForge does not generate generic filler recommendations when there is
+          nothing concrete to ground them in.
+        </div>
+        ${droppedNote}
+      </section>`;
+  }
+  return `
+    <section class="section" id="recommendations">
+      <h2>Strategic Recommendations</h2>
+      <div class="rec-list">
+        ${recs.map(renderRecommendation).join('')}
+      </div>
+      ${droppedNote}
+    </section>`;
+}
+
+function renderStatTile(value: number, label: string): string {
+  return `<div class="stat-tile"><div class="stat-value">${esc(value)}</div><div class="stat-label">${esc(label)}</div></div>`;
+}
+
+const STYLES = `
+  :root {
+    --ink: #1a1f2b;
+    --ink-soft: #4a5164;
+    --border: #e2e5ec;
+    --bg: #ffffff;
+    --bg-soft: #f7f8fb;
+    --brand: #1f4fd8;
+    --brand-soft: #eaf0ff;
+    --amber-bg: #fff6e5;
+    --amber-border: #f2c675;
+    --amber-ink: #7a4b00;
+    --fact-bg: #e7f6ec;
+    --fact-ink: #206036;
+    --inference-bg: #eaf0ff;
+    --inference-ink: #1f3fa0;
+    --assumption-bg: #fdeee0;
+    --assumption-ink: #8a4a10;
+    --high-bg: #fde7e7;
+    --high-ink: #8f2323;
+    --medium-bg: #fff2d9;
+    --medium-ink: #7a5200;
+    --low-bg: #e7f6ec;
+    --low-ink: #206036;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .page { max-width: 760px; margin: 0 auto; padding: 40px 36px 56px; }
+  .masthead { border-bottom: 3px solid var(--brand); padding-bottom: 18px; margin-bottom: 24px; }
+  .masthead .brand { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand); font-weight: 700; margin-bottom: 10px; }
+  .masthead h1 { font-size: 28px; margin: 0 0 6px; color: var(--ink); }
+  .masthead .meta { color: var(--ink-soft); font-size: 13px; margin: 0; }
+
+  .notice-banner {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-ink);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    page-break-inside: avoid;
+  }
+  .notice-banner strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+
+  .stat-row { display: flex; gap: 12px; margin-bottom: 26px; page-break-inside: avoid; }
+  .stat-tile { flex: 1; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px; text-align: center; }
+  .stat-value { font-size: 20px; font-weight: 700; color: var(--brand); }
+  .stat-label { font-size: 10.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+  .section { margin-bottom: 30px; }
+  .section h2 {
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin: 0 0 14px;
+    page-break-after: avoid;
+  }
+
+  .exec-summary { background: var(--brand-soft); border-left: 4px solid var(--brand); border-radius: 6px; padding: 16px 18px; font-size: 14.5px; page-break-inside: avoid; }
+  .exec-summary p { margin: 0; }
+
+  .empty-note {
+    background: var(--bg-soft);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    color: var(--ink-soft);
+    font-style: italic;
+    font-size: 13.5px;
+  }
+
+  .findings-list { list-style: none; margin: 0; padding: 0; }
+  .finding-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); page-break-inside: avoid; }
+  .finding-item:last-child { border-bottom: none; }
+  .finding-body { flex: 1; }
+  .finding-claim { margin: 0 0 4px; font-size: 13.5px; }
+  .finding-meta { margin: 0; font-size: 11.5px; color: var(--ink-soft); word-break: break-all; }
+  .finding-source { color: var(--brand); text-decoration: none; }
+  .finding-source--none { font-style: italic; }
+  .finding-downgrade { margin-top: 4px; font-size: 10.5px; color: var(--assumption-ink); }
+
+  .tag { flex-shrink: 0; display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 8px; border-radius: 999px; height: fit-content; white-space: nowrap; }
+  .tag-fact { background: var(--fact-bg); color: var(--fact-ink); }
+  .tag-inference { background: var(--inference-bg); color: var(--inference-ink); }
+  .tag-assumption { background: var(--assumption-bg); color: var(--assumption-ink); }
+
+  .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .swot-quadrant { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
+  .swot-quadrant h3 { margin: 0 0 8px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .swot-strengths h3 { color: var(--fact-ink); }
+  .swot-weaknesses h3 { color: var(--high-ink); }
+  .swot-opportunities h3 { color: var(--brand); }
+  .swot-threats h3 { color: var(--amber-ink); }
+  .swot-list { margin: 0; padding-left: 18px; font-size: 12.5px; }
+  .swot-list li { margin-bottom: 4px; }
+  .swot-empty { margin: 0; font-size: 12px; color: var(--ink-soft); font-style: italic; }
+
+  .rec-list { display: flex; flex-direction: column; gap: 14px; }
+  .rec-card { border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; page-break-inside: avoid; }
+  .rec-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .rec-index { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .rec-action { flex: 1; margin: 0; font-size: 14.5px; }
+  .badge { flex-shrink: 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .priority-high { background: var(--high-bg); color: var(--high-ink); }
+  .priority-medium { background: var(--medium-bg); color: var(--medium-ink); }
+  .priority-low { background: var(--low-bg); color: var(--low-ink); }
+  .priority-default { background: var(--bg-soft); color: var(--ink-soft); }
+  .rec-body { margin: 0; display: grid; grid-template-columns: 130px 1fr; row-gap: 6px; column-gap: 10px; }
+  .rec-body dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-soft); font-weight: 700; }
+  .rec-body dd { margin: 0; font-size: 12.5px; }
+  .dropped-note { margin-top: 10px; font-size: 11.5px; color: var(--ink-soft); font-style: italic; }
+
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--ink-soft); display: flex; justify-content: space-between; }
+
+  @media print {
+    .page { padding: 0; max-width: none; }
+    a { color: inherit; }
+    .section { break-inside: auto; }
+  }
+`;
+
+export function renderReportHtml(report: ReportJson): string {
+  const generatedLabel = formatDate(report.generatedAt);
+  const insufficientBanner = report.insufficientEvidence
+    ? `<div class="notice-banner">
+        <strong>Insufficient public evidence</strong>
+        Public sources for this business could not be reliably retrieved or did not contain
+        enough substantiated information. Rather than fill the gap with a plausible-sounding
+        guess, this report states that plainly. Findings and recommendations below reflect
+        only what could actually be verified.
+      </div>`
+    : '';
+
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>InsightForge Report — ${esc(report.businessName)}</title>
+  <style>${STYLES}</style>
+</head>
+<body>
+  <div class="page">
+    <header class="masthead">
+      <div class="brand">InsightForge Business Intelligence Report</div>
+      <h1>${esc(report.businessName)}</h1>
+      <p class="meta">${esc(report.industry)} &middot; ${esc(report.location)} &middot; Generated ${esc(generatedLabel)}</p>
+    </header>
+
+    ${insufficientBanner}
+
+    <div class="stat-row">
+      ${renderStatTile(report.findings.length, 'Findings')}
+      ${renderStatTile(report.recommendations.length, 'Recommendations')}
+      ${renderStatTile(report.evidenceSourceCount, 'Sources Used')}
+      ${renderStatTile(report.rejectedSourceCount, 'Sources Rejected')}
+    </div>
+
+    <section class="section" id="exec-summary">
+      <h2>Executive Summary</h2>
+      <div class="exec-summary"><p>${esc(report.executiveSummary)}</p></div>
+    </section>
+
+    ${renderFindingsSection(report.findings)}
+    ${renderSwotSection(report.swot)}
+    ${renderRecommendationsSection(report.recommendations, report.droppedRecommendationsCount)}
+
+    <footer class="footer">
+      <span>InsightForge &mdash; ₹0-cost local business intelligence</span>
+      <span>Generated ${esc(generatedLabel)}</span>
+    </footer>
+  </div>
+</body>
+</html>`;
+}
