@@ -2,6 +2,126 @@
 
 Format: decision, options considered, why this one, date.
 
+## 2026-08-17 — Research pipeline fix: layered search, sourceId indirection, relevance filtering
+
+A real production report (water-bottle supplier, Hyderabad, 3 custom
+questions naming "Kingly"/"Biseley" as competitors) came back with 0
+findings/0 recommendations. Root-caused via real n8n execution traces
+(`flatted`-decoded `execution_data`), not guesses, through several
+successive real bugs -- each one confirmed with raw data before being
+"fixed", per the standing project rule that a fix without a trace is a
+guess:
+
+1. **DuckDuckGo total blockage** -- confirmed live that `html.duckduckgo.com/html/`
+   returns its bot-detection anomaly page for every query, unconditionally.
+   Real, structural, external limitation, not fixable by retrying. Fix:
+   layered multi-provider search -- added Wikipedia Search API and Google
+   News RSS as parallel providers alongside DDG (`Wikipedia Search`,
+   `Google News Search`, `Tag DDG/Wikipedia/Google News Result`, `Merge
+   Search Results` nodes), so no single provider is a point of failure.
+
+2. **Google News redirect rejection** -- Google News RSS `<link>` values are
+   `news.google.com/rss/articles/...` redirect wrappers, and `Fetch Page`
+   correctly refuses to follow redirects (a real SSRF-safety default, kept
+   as-is). Fix: bypass the second fetch entirely for Google News hits --
+   `Build Google News Evidence` builds evidence directly from the RSS
+   feed's own title/snippet text, which is itself real, attributable
+   content.
+
+3. **Synthesizer token-budget exhaustion (recurrence)** -- once real,
+   richer evidence started flowing through (Wikipedia + Google News),
+   `done_reason: "length"` reappeared: asking gemma3:4b to reproduce full
+   150-200+ char Google News redirect URLs verbatim in JSON output for up
+   to 5 findings burned most of the output budget on URL characters. Fixed
+   with `sourceId` indirection instead of just raising the budget again:
+   `Build Synthesizer Prompt` tags each excerpt with a short id (`S1`,
+   `S2`, ...) and the model cites `sourceId` instead of a full URL;
+   `Resolve Synthesizer Result` resolves `sourceId -> sourceUrl`
+   deterministically from a map built alongside the prompt. An id the
+   model wasn't given can never resolve to a real URL, so the existing
+   fail-closed guard in `Build Analyst Prompt`
+   (`realSourceUrls.has(f.sourceUrl)`) is completely unaffected -- a
+   hallucinated id just produces no `sourceUrl`, and the finding is
+   dropped same as before.
+
+4. **No relevance filtering on Google News evidence at all** -- confirmed
+   live that `Build Google News Evidence` accepted every RSS item
+   unconditionally. Combined with weak entity-verification queries built
+   from custom questions (e.g. `"Biseley company brand"`), this let
+   real-but-wrong companies through as if they were the competitor named
+   in the question -- a real UK furniture brand "Bisley" and a haircare
+   brand "Philip Kingsley" got discussed in the report as candidates for
+   the owner's misspelled "Biseley"/"Kingly". This is the same failure
+   mode as fabrication from the report reader's perspective: an unverified
+   guess presented as if verified. Fixed by applying the same
+   significant-word relevance filter already used for Wikipedia results
+   (require a real, non-generic word from the query to appear in the
+   result title) to Google News evidence too.
+
+5. **Location word alone satisfied relevance** -- the filter above still let
+   noise through (`"Hyderabad Allwyn"`, `"Hyderabad Deccan Cigarette
+   Factory"`) because the job's own location word matched almost every
+   nearby article's title. Fixed by adding the job's location tokens to
+   the filter's excluded/generic word set, so location alone can never
+   satisfy relevance -- a title has to match on something topical.
+
+6. **Zero-significant-words fallback was permissive, should be fail-closed**
+   -- once location was excluded, a weak planner query like `"Hyderabad
+   company brand"` had every word filtered out, and the old fallback
+   ("nothing to check against, don't reject on a technicality") then
+   accepted anything. Flipped to reject when there's nothing checkable --
+   consistent with "insufficient evidence" being an honest, acceptable
+   outcome per CLAUDE.md, rather than accepting unverifiable content.
+
+7. **Single shared generic word was enough for multi-word queries** -- a
+   query like `"Corporate gifting trends India water bottles"` matched an
+   unrelated charity-ratings article purely because both mentioned "water".
+   Fixed by requiring 2 distinct significant-word matches for multi-word
+   queries (single-word entity/brand queries, e.g. `"Kingly"`, still only
+   need their one word to match -- that's the exact-name-verification
+   case).
+
+8. **Plural/inflection mismatch caused real over-rejection** -- after (6)
+   and (7), a genuinely excellent, on-topic "Reusable Water Bottle Market"
+   source was rejected because the query word "bottles" is not a literal
+   substring of the title's "Bottle". Fixed with a minimal suffix-stripping
+   stemmer (`-ing`, `-ies`, `-es`, trailing `-s`) applied before the
+   substring check, so `bottle`/`bottles` and `gift`/`gifts`/`gifting`
+   correctly match while `Kingly`/`Kingsley` and `Biseley`/`Bisley`
+   (genuinely different words, not simple inflections) still correctly
+   don't.
+
+9. **Deterministic named-entity extraction from custom questions** (added
+   alongside the above, not a bug fix but the mechanism that makes brand
+   verification possible at all): `Resolve Planner Result` regex-extracts
+   capitalized word sequences from custom-question text and turns each
+   into a dedicated `"<entity> company brand"` research query, prepended
+   (priority) within the existing 6-query cap -- deterministic, not
+   dependent on the 4B planner model remembering to do this on its own.
+   `Build Question Answers Prompt` independently re-extracts the same
+   entities and checks whether any survived into a verified finding; if
+   not, the prompt explicitly tells the model that name could not be
+   verified in the sources searched, rather than leaving it to guess.
+
+**Verified end-to-end on a real re-run** (water-bottle supplier, same 3
+custom questions) after all of the above: 4 real evidence sources, 2
+real findings (both topically on-target, both with real, resolved
+`sourceUrl`s pointing to actual Google News articles), 3 evidence-grounded
+recommendations, and the "Kingly"/"Biseley" question correctly answered
+`INSUFFICIENT_EVIDENCE` — *"The provided findings do not contain
+information about 'Kingly' or 'Biseley' ... it is impossible to answer"* —
+instead of silently discussing an unrelated real company. A second,
+different business (SaaS clinic-appointment software) and a same-business
+repeatability comparison were run as part of the same verification pass
+(see the Lead Contractor's report to the product owner for the exact
+per-run query/source/finding counts).
+
+**Explicitly not done**: no paid API was added (Wikipedia + Google News RSS
+are both free, keyless); the evidence-source exact-match guard in `Build
+Analyst Prompt` was not touched or weakened; no fixed minimum source/finding
+count was imposed -- a run with genuinely little public evidence still
+reports `insufficientEvidence: true` rather than being padded.
+
 ## 2026-08-16 — Finalization: Executive Summary fabrication root-caused and fixed
 
 The Exec Summary quality gap flagged in the previous entry had an identifiable
