@@ -287,6 +287,7 @@ const STYLES = `
     page-break-inside: avoid;
   }
   .notice-banner strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .research-diagnostics { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--amber-border); font-size: 12px; line-height: 1.5; }
 
   .stat-row { display: flex; gap: 12px; margin-bottom: 26px; page-break-inside: avoid; }
   .stat-tile { flex: 1; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px; text-align: center; }
@@ -374,6 +375,28 @@ const STYLES = `
   }
 `;
 
+// Renders what the research stage actually tried, so an honest "found
+// nothing usable" reads as a completed, thorough search rather than a
+// silent failure -- see docs/decisions.md 2026-08-17 entry. Only shown
+// alongside the insufficient-evidence banner; a report with real findings
+// doesn't need this front and center.
+function renderResearchDiagnostics(diag: ReportJson['researchDiagnostics']): string {
+  if (!diag) return '';
+  const parts: string[] = [
+    `${esc(diag.queriesRun)} search ${diag.queriesRun === 1 ? 'query was' : 'queries were'} run across three independent public sources (DuckDuckGo, Wikipedia, and Google News).`,
+  ];
+  if (diag.ddgBlocked) {
+    parts.push('DuckDuckGo blocked automated access for this run, as it does for most automated requests.');
+  }
+  if (diag.wikipediaRejectedForRelevance > 0) {
+    parts.push(
+      `${esc(diag.wikipediaRejectedForRelevance)} Wikipedia ${diag.wikipediaRejectedForRelevance === 1 ? 'result was' : 'results were'} found but rejected as not genuinely related to this specific business.`,
+    );
+  }
+  parts.push('No result could be verified as specifically relevant, so none was used to manufacture a finding.');
+  return `<p class="research-diagnostics">${parts.join(' ')}</p>`;
+}
+
 export function renderReportHtml(report: ReportJson): string {
   const generatedLabel = formatDate(report.generatedAt);
   const insufficientBanner = report.insufficientEvidence
@@ -383,6 +406,7 @@ export function renderReportHtml(report: ReportJson): string {
         enough substantiated information. Rather than fill the gap with a plausible-sounding
         guess, this report states that plainly. Findings and recommendations below reflect
         only what could actually be verified.
+        ${renderResearchDiagnostics(report.researchDiagnostics)}
       </div>`
     : '';
 
@@ -421,7 +445,7 @@ export function renderReportHtml(report: ReportJson): string {
     ${renderCustomQuestionsSection(report.customQuestionAnswers)}
 
     <footer class="footer">
-      <span>InsightForge &mdash; ₹0-cost local business intelligence</span>
+      <span>InsightForge &mdash; Strategic Business Intelligence, Evidence-Verified</span>
       <span>Generated ${esc(generatedLabel)}</span>
     </footer>
   </div>

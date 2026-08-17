@@ -45,6 +45,17 @@ export interface ReportRecommendation {
   measurement: string;
 }
 
+// What the research stage actually tried, surfaced so a genuinely thin
+// public footprint (an honest 0 findings) can never be mistaken for the
+// pipeline silently failing -- see docs/decisions.md 2026-08-17 entry.
+// Optional/loosely-typed since it's diagnostic display data, not something
+// downstream logic depends on.
+export interface ResearchDiagnostics {
+  queriesRun: number;
+  ddgBlocked: boolean;
+  wikipediaRejectedForRelevance: number;
+}
+
 export interface ReportJson {
   businessName: string;
   industry: string;
@@ -63,6 +74,7 @@ export interface ReportJson {
   // payloads / fixtures may not set them.
   qcIssues?: string[];
   qcPassed?: boolean;
+  researchDiagnostics?: ResearchDiagnostics;
 }
 
 export type ReportJsonValidation =
