@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InsightForge Report — Vegan Footwear Market · Ten Question Demo</title>
+  <style>
+  :root {
+    --ink: #19332b;
+    --ink-soft: #435b50;
+    --border: #d8e2d8;
+    --bg: #ffffff;
+    --bg-soft: #f3f6ef;
+    --brand: #1f6549;
+    --brand-soft: #e7f0e5;
+    --amber-bg: #fff6e5;
+    --amber-border: #f2c675;
+    --amber-ink: #7a4b00;
+    --fact-bg: #e7f6ec;
+    --fact-ink: #206036;
+    --inference-bg: #eaf0ff;
+    --inference-ink: #1f3fa0;
+    --assumption-bg: #fdeee0;
+    --assumption-ink: #8a4a10;
+    --high-bg: #fde7e7;
+    --high-ink: #8f2323;
+    --medium-bg: #fff2d9;
+    --medium-ink: #7a5200;
+    --low-bg: #e7f6ec;
+    --low-ink: #206036;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .page { max-width: 840px; margin: 0 auto; padding: 34px clamp(18px, 5vw, 48px) 52px; overflow-wrap: anywhere; }
+  .masthead { background: #13382e; color: #fffdf3; border-radius: 12px; border-top: 5px solid #d89259; padding: 28px 24px; margin-bottom: 18px; break-inside: avoid; }
+  .masthead .brand { font-size: 11px; letter-spacing: 0.11em; color: #ffd1a2; font-weight: 700; margin-bottom: 9px; }
+  .masthead h1 { font: 700 36px/1.1 Georgia, serif; letter-spacing: -.025em; margin: 0 0 10px; }
+  .masthead .meta { color: #deebe0; font-size: 12px; margin: 0; }
+  .report-index { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0 0 20px; font-size: 12px; break-inside: avoid; }
+  .page a { color: var(--brand); text-underline-offset: 2px; }
+  [id]:target { outline: 2px solid #b36830; outline-offset: 5px; }
+  .report-card { break-inside: avoid; border: 1px solid var(--border); background: var(--bg-soft); border-radius: 8px; padding: 12px 14px; margin: 0 0 10px; }
+  .report-card h3, .report-card h4, .plan-section h3, .roadmap h3 { font-size: 14px; margin: 0 0 4px; }
+  .report-card p, .plan-section p, .roadmap p { margin: 5px 0; }
+  .plan-section { border-top: 1px solid var(--border); padding: 10px 0 6px; break-inside: avoid; }
+  .plan-section ul { margin: 6px 0; padding-left: 19px; }
+  .plan-section li { margin-bottom: 4px; }
+  .status-label, .stage { display: inline-block; background: #e3eee2; color: #245740; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px; }
+  .gap-label { color: #824111; background: #faebd9; }
+  .contact-card { border-left: 3px solid var(--brand); }
+  .roadmap, .source-list { list-style: none; padding: 0; }
+  .roadmap li { border-left: 2px solid #b9d2bf; padding: 2px 0 12px 14px; break-inside: avoid; }
+  .roadmap .stage { margin-right: 4px; }
+  .milestone { color: var(--ink-soft); }
+  .source-list > li { padding: 9px 0; border-top: 1px solid var(--border); break-inside: avoid; }
+  .source-list p { font-size: 11px; color: var(--ink-soft); margin: 2px 0 0; }
+
+  .notice-banner {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-ink);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    page-break-inside: avoid;
+  }
+  .notice-banner strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .research-diagnostics { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--amber-border); font-size: 12px; line-height: 1.5; }
+
+  .stat-row { display: flex; gap: 12px; margin-bottom: 26px; page-break-inside: avoid; }
+  .stat-tile { flex: 1; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px; }
+  .stat-value { font-size: 20px; font-weight: 700; color: var(--brand); }
+  .stat-label { font-size: 10.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+  .section { margin-bottom: 30px; }
+  .section h2 {
+    font: 700 22px/1.15 Georgia, serif;
+    letter-spacing: -.015em;
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin: 0 0 14px;
+    page-break-after: avoid;
+  }
+
+  .exec-summary { background: var(--brand-soft); border-left: 4px solid var(--brand); border-radius: 6px; padding: 16px 18px; font-size: 14.5px; page-break-inside: avoid; }
+  .exec-summary p { margin: 0; }
+
+  .empty-note {
+    background: var(--bg-soft);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    color: var(--ink-soft);
+    font-style: italic;
+    font-size: 13.5px;
+  }
+
+  .findings-list { list-style: none; margin: 0; padding: 0; }
+  .finding-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); page-break-inside: avoid; }
+  .finding-item:last-child { border-bottom: none; }
+  .finding-body { flex: 1; }
+  .finding-claim { margin: 0 0 4px; font-size: 13.5px; }
+  .finding-meta { margin: 0; font-size: 11.5px; color: var(--ink-soft); word-break: break-all; }
+  .finding-source { color: var(--brand); text-decoration: none; }
+  .finding-source--none { font-style: italic; }
+  .finding-downgrade { margin-top: 4px; font-size: 10.5px; color: var(--assumption-ink); }
+
+  .tag { flex-shrink: 0; display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 8px; border-radius: 999px; height: fit-content; white-space: nowrap; }
+  .tag-fact { background: var(--fact-bg); color: var(--fact-ink); }
+  .tag-inference { background: var(--inference-bg); color: var(--inference-ink); }
+  .tag-assumption { background: var(--assumption-bg); color: var(--assumption-ink); }
+  .tag-insufficient { background: var(--bg-soft); color: var(--ink-soft); }
+
+  .qa-list { display: flex; flex-direction: column; gap: 14px; }
+  .qa-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
+  .qa-question { margin: 0 0 6px; font-weight: 700; font-size: 13.5px; color: var(--ink); }
+  .qa-answer { margin: 0 0 8px; font-size: 13px; white-space: pre-line; }
+
+  .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .swot-quadrant { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
+  .swot-quadrant h3 { margin: 0 0 8px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .swot-strengths h3 { color: var(--fact-ink); }
+  .swot-weaknesses h3 { color: var(--high-ink); }
+  .swot-opportunities h3 { color: var(--brand); }
+  .swot-threats h3 { color: var(--amber-ink); }
+  .swot-list { margin: 0; padding-left: 18px; font-size: 12.5px; }
+  .swot-list li { margin-bottom: 4px; }
+  .swot-empty { margin: 0; font-size: 12px; color: var(--ink-soft); font-style: italic; }
+
+  .rec-list { display: flex; flex-direction: column; gap: 14px; }
+  .rec-card { border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; page-break-inside: avoid; }
+  .rec-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .rec-index { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .rec-action { flex: 1; margin: 0; font-size: 14.5px; }
+  .badge { flex-shrink: 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .priority-high { background: var(--high-bg); color: var(--high-ink); }
+  .priority-medium { background: var(--medium-bg); color: var(--medium-ink); }
+  .priority-low { background: var(--low-bg); color: var(--low-ink); }
+  .priority-default { background: var(--bg-soft); color: var(--ink-soft); }
+  .rec-body { margin: 0; display: grid; grid-template-columns: 130px 1fr; row-gap: 6px; column-gap: 10px; }
+  .rec-body dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-soft); font-weight: 700; }
+  .rec-body dd { margin: 0; font-size: 12.5px; }
+  .dropped-note { margin-top: 10px; font-size: 11.5px; color: var(--ink-soft); font-style: italic; }
+
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--ink-soft); display: flex; justify-content: space-between; }
+
+  @media screen and (max-width: 520px) {
+    .stat-row { flex-wrap: wrap; }
+    .stat-tile { flex-basis: 42%; }
+    .swot-grid, .rec-body { grid-template-columns: 1fr; }
+    .masthead h1 { font-size: 29px; }
+    .footer { flex-wrap: wrap; gap: 4px; }
+  }
+  @media print {
+    .page { padding: 0; max-width: none; }
+    .section { break-inside: auto; }
+  }
+</style>
+</head>
+<body>
+  <div class="page"><nav class="report-index" aria-label="Demo navigation"><a href="./">← Reviewer demo</a><a href="./footwear-ten-questions.pdf">Download PDF ↓</a></nav>
+    <header class="masthead">
+      <div class="brand">InsightForge Market Research</div>
+      <h1>Vegan Footwear Market · Ten Question Demo</h1>
+      <p class="meta">Footwear retail &middot; Hyderabad, India &middot; Generated 27 December 2026 at 5:05 pm</p>
+    </header>
+
+    <nav class="report-index" aria-label="Report sections">
+      <a href="#exec-summary">Summary</a>
+      <a href="#evidence-gaps">Evidence gaps</a>
+      <a href="#competitor-prices">Competitor prices</a>
+      <a href="#business-playbook">Entry plan</a><a href="#launch-roadmap">Roadmap</a>
+      <a href="#provider-contacts">Who to contact</a>
+      <a href="#sources">Sources</a>
+    </nav>
+
+
+
+    <div class="stat-row">
+      <div class="stat-tile"><div class="stat-value">6</div><div class="stat-label">Findings</div></div>
+      <div class="stat-tile"><div class="stat-value">14</div><div class="stat-label">Sources Used</div></div>
+      <div class="stat-tile"><div class="stat-value">7</div><div class="stat-label">Provider contacts</div></div>
+
+    </div>
+
+    <section class="section" id="exec-summary">
+      <h2>Executive Summary</h2>
+      <div class="exec-summary"><p>Verified 2 published online product prices. 1 has a matching retailer store listing in Hyderabad, India. Monrow lists Emel Black Sandals at ₹1,816. BIRKENSTOCK lists Boston Vegan Birko-Flor Nubuck at ₹8,490. Branch stock, branch prices and customer demand remain unverified.</p></div>
+    </section>
+
+    <section class="section" id="evidence-gaps">
+      <h2>Partial research · Evidence gaps and next steps</h2>
+      <p>The verified findings and citations are included below. Use these steps to check the remaining questions.</p>
+      <div class="report-card"><h3>Local purchase demand</h3><p>Offer a small paid pilot to the target customer group and record orders and reasons for buying or declining.</p></div><div class="report-card"><h3>Unanswered question · What is the average all-in cost of manufacturing a vegan sandal?</h3><p>Request itemised, dated quotes for the same specifications, quantities and delivery terms. Compare all fees before estimating a typical cost.</p></div><div class="report-card"><h3>Unanswered question · What are shoppers willing to pay for vegan flats in Hyderabad?</h3><p>State the offer and price to target buyers, record paid orders or repeat purchases as appropriate, and compare the result with the proposed target.</p></div><div class="report-card"><h3>Unanswered question · Are the advertised vegan sandals currently in stock in Hyderabad?</h3><p>Confirm the exact item and size with the branch before quoting delivery.</p></div><div class="report-card"><h3>Unanswered question · What branch prices do local retailers charge for the listed vegan sandals?</h3><p>Request itemised, dated quotes for the same specifications, quantities and delivery terms. Compare all fees before estimating a typical cost.</p></div>
+    </section>
+
+    <section class="section" id="competitor-prices">
+    <h2>Competitor prices</h2>
+    <p>Advertised online prices in INR. The location source confirms a retailer listing in the target city. Check branch prices and availability separately.</p>
+    <table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px">
+      <thead><tr><th>Retailer and product</th><th>Online price</th><th>Local presence</th></tr></thead>
+      <tbody><tr style="border-top:1px solid #dbe2ea;break-inside:avoid"><td style="padding:8px 6px"><strong>Monrow</strong><br>Emel Black Sandals</td>
+        <td style="padding:8px 6px">₹1,816<br><a href="#source-S2">Source S2</a></td>
+        <td style="padding:8px 6px">Store listing · <a href="#source-S3">Source S3</a></td></tr><tr style="border-top:1px solid #dbe2ea;break-inside:avoid"><td style="padding:8px 6px"><strong>BIRKENSTOCK</strong><br>Boston Vegan Birko-Flor Nubuck</td>
+        <td style="padding:8px 6px">₹8,490<br><a href="#source-S1">Source S1</a></td>
+        <td style="padding:8px 6px">Unverified</td></tr></tbody>
+    </table>
+  </section>
+
+    <section class="section" id="findings">
+      <h2>Findings</h2>
+      <ul class="findings-list">
+
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Boston Vegan Birko-Flor Nubuck · Online advertised price ₹8,490</p>
+        <p class="finding-meta"><a class="finding-source" href="https://www.birkenstock.in/products/boston-earthyvegan-birkoflornubuck-0-eva-u">https://www.birkenstock.in/products/boston-earthyvegan-birkoflornubuck-0-eva-u</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Emel Black Sandals · Online advertised price ₹1,816</p>
+        <p class="finding-meta"><a class="finding-source" href="https://www.monrow.in/products/emel-black-sandals-ba24hw621bl">https://www.monrow.in/products/emel-black-sandals-ba24hw621bl</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Keesara Mandal, D. No: 1-1-257/1, at Srinivasa Nagar Colony, AS Rao Nagar GHMC, Kapra - Saket Rd, Hyderabad, Telangana 500062</p>
+        <p class="finding-meta"><a class="finding-source" href="https://www.monrow.in/pages/store-locator-1">https://www.monrow.in/pages/store-locator-1</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Danma publisher excerpts for footwear manufacturing or sourcing and Hyderabad service coverage: “applies across all footwear categories including sneakers, school shoes, PVC” / “Mumbai, Bangalore, Chennai, Hyderabad, Kolkata, Pune, Ahmedabad, Jaipur, Lucknow” / “hello@danma.in”.</p>
+        <p class="finding-meta"><a class="finding-source" href="https://danma.in/oem.html">https://danma.in/oem.html</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">TeamLease’s employer contact page offers contract staffing and temporary staffing enquiries in India.</p>
+        <p class="finding-meta"><a class="finding-source" href="https://group.teamlease.com/contact-us/">https://group.teamlease.com/contact-us/</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Randstad lists a Hyderabad recruitment office and includes manufacturing among the sectors listed on the office page.</p>
+        <p class="finding-meta"><a class="finding-source" href="https://www.randstad.in/our-offices/recruitment-agency-hyderabad_640/">https://www.randstad.in/our-offices/recruitment-agency-hyderabad_640/</a></p>
+
+      </div>
+    </li>
+      </ul>
+    </section>
+    <section class="section" id="business-playbook">
+    <h2>Industry and entry plan</h2>
+    <p><strong>Launch affordable vegan sandals and flats in Hyderabad</strong> · Hyderabad, India</p>
+    <div class="decisions" id="decision-answers"><h3>Decision answers</h3><div class="report-card"><h4>Which competitor prices can inform my offer?</h4><p><span class="status-label">Verified evidence</span></p><p>Monrow lists Emel Black Sandals at ₹1,816 online and has a store listing in Hyderabad, India. BIRKENSTOCK lists Boston Vegan Birko-Flor Nubuck at ₹8,490 online. <a href="#source-S2">Source S2</a> · <a href="#source-S3">Source S3</a> · <a href="#source-S1">Source S1</a></p></div><div class="report-card"><h4>Who can help me build, supply or staff it?</h4><p><span class="status-label">Verified evidence</span></p><p>FDDI Hyderabad publishes a contact route for footwear design and training contact. T-Works publishes a contact route for hardware prototyping and fabrication. Danma publishes a contact route for footwear manufacturing or sourcing. JFF Footwear publishes a contact route for footwear oem and private label. Use the contact list for the appropriate brief and ask for scope, price and availability. <a href="#source-S13">Source S13</a> · <a href="#source-S14">Source S14</a> · <a href="#source-S4">Source S4</a> · <a href="#source-S9">Source S9</a></p></div><div class="report-card"><h4>What should I do to reach my first sale?</h4><p><span class="status-label">Suggested action</span></p><p>Start with one design and a narrow size run. Compete on fit, a clear exchange policy and a documented material specification. Use a local fitting session to learn which sizes to stock before adding colours or styles. Follow the launch roadmap and require a paid, delivered order before scaling up. </p></div><div class="report-card"><h4>What do we still need to prove?</h4><p><span class="status-label">Evidence gap</span></p><p>Validate buying intent with paid orders, confirm vendor quotes and calculate contribution using delivered costs. Verify availability, lead times and customer terms for the exact offer. </p></div></div>
+    <div class="plan-section">
+      <h3>Industry and business model</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Map the chain from upper and lining materials, outsoles, insoles and adhesives through pattern making, sampling, assembly, quality checks and retail. Compare specialist vegan brands, mainstream non-leather ranges and local footwear shops serving the same occasion.</li><li>For Hyderabad, India, record which part of the chain you will own and which part you will outsource. Compare channels by selling price, fulfilment time, reliability and customer access. Local market size and growth require separate data.</li></ul>
+
+    </div><div class="plan-section">
+      <h3>Customers and demand</h3><p><span class="status-label gap-label">Evidence gap</span></p>
+      <ul><li>Choose one wearer and occasion, such as Hyderabad shoppers comparing everyday flats for work. Ask what they bought last, what they paid, what fit or durability issue they had, and whether vegan materials affected the choice.</li><li>Track interviews, people who choose the offer at the displayed price, paid orders and repeat orders separately. A small opt-in list can rank early interest. Use actual orders to validate demand.</li></ul>
+
+    </div><div class="plan-section">
+      <h3>Competitors and substitutes</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Use Monrow as an advertised price benchmark for a comparable product. Match the use case, materials, service and return terms before comparing prices.</li><li>The sampled sources show advertised offers or listed locations where cited. Check availability for the exact product, branch pricing, market share and operating volume before drawing a wider market conclusion.</li></ul>
+      <p><a href="#source-S2">Source S2</a> · <a href="#source-S3">Source S3</a> · <a href="#source-S1">Source S1</a></p>
+    </div><div class="plan-section">
+      <h3>Entry and positioning</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Start with one design and a narrow size run. Compete on fit, a clear exchange policy and a documented material specification. Use a local fitting session to learn which sizes to stock before adding colours or styles.</li><li>Choose one channel you can serve personally. Use an offer sheet showing price, terms and delivery promise. Change one element at a time and track which messages generate qualified inquiries and orders.</li></ul>
+
+    </div><div class="plan-section">
+      <h3>Materials, software and people</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Request quotes from sample makers and small-batch footwear manufacturers. Specify the upper, lining, sockliner, outsole, adhesive, packaging and size grading. Ask for composition declarations for every component and written minimum quantities and lead times.</li><li>Source a pattern maker or product developer, a sample maker and independent quality support. Use a spreadsheet for the bill of materials and inventory by size. Add a simple catalogue, a payment workflow and an exchange log once orders begin.</li><li>Use the contact list for named providers and public enquiry routes. Ask for samples, written quotes, minimum orders, references and backup options. Availability and fit require confirmation.</li></ul>
+      <p><a href="#source-S4">Source S4</a> · <a href="#source-S5">Source S5</a> · <a href="#source-S6">Source S6</a> · <a href="#source-S7">Source S7</a> · <a href="#source-S8">Source S8</a> · <a href="#source-S9">Source S9</a> · <a href="#source-S10">Source S10</a> · <a href="#source-S11">Source S11</a> · <a href="#source-S12">Source S12</a> · <a href="#source-S13">Source S13</a> · <a href="#source-S14">Source S14</a></p>
+    </div><div class="plan-section">
+      <h3>Pricing and unit economics</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Cost one real order before choosing a price. Include Pair, packaging, inward freight, outbound delivery, payment fee, exchange reserve and variable acquisition cost.</li><li>Contribution per order equals net selling price less variable costs. Break-even orders equal fixed costs divided by positive contribution per order, rounded up. Build three cases by changing demand, cost and returns. Use written quotes and actual pilot costs as inputs.</li><li>Keep a cash forecast for deposits, inventory or supplier payments, refunds and when customer payments settle. Pause expansion if the lower-volume or higher-cost case runs out of cash.</li></ul>
+      <p><a href="#source-S2">Source S2</a></p>
+    </div><div class="plan-section">
+      <h3>Advantages, disadvantages and checks</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>A focused launch makes feedback easier to interpret and limits initial commitments. A narrow offer can also limit volume, depend on one vendor or leave a gap in the range. Compare these trade-offs in the pilot.</li><li>Fit across sizes, returns, wear and material traceability can erase an apparent price advantage. Wear-test the sample and check straps, flex, finish, sole bonding and size consistency. Confirm the exact footwear category against applicable standards before taking payment.</li><li>Confirm registrations, product or service rules, taxes, claims and customer terms appropriate to the jurisdiction before launch. This report does not determine applicability for a specific SKU or company.</li></ul>
+      <p><a href="#source-S12">Source S12</a></p>
+    </div><div class="plan-section">
+      <h3>How to sustain the business</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Give each operating metric an owner. Review enquiries, paid conversion, contribution per order, on-time fulfilment, defects, returns, repeat orders and cash weekly. Retain what improves contribution and buyer experience.</li><li>Write a repeatable order-to-delivery checklist. Qualify a backup supplier, document complaints and exchanges, and set a reorder trigger based on actual sales and lead time. Expand one product or channel at a time after the process is stable.</li></ul>
+
+    </div><div class="plan-section">
+      <h3>Sources, methods and open evidence</h3><p><span class="status-label">Partial evidence</span></p>
+      <ul><li>Cited product offers and publisher records are dated in Sources. Strategy, scenarios and the roadmap are proposed tests. Budget, demand, profitability, supplier availability and local inventory require case-specific inputs.</li><li>The stages are gates. Advance when the preceding evidence is in place, and repeat a stage when its test fails.</li><li>Public provider search verified 1 footwear manufacturing or sourcing lead for Hyderabad, India using publisher service and contact pages.</li></ul>
+      <p><a href="#source-S1">Source S1</a> · <a href="#source-S2">Source S2</a> · <a href="#source-S3">Source S3</a> · <a href="#source-S4">Source S4</a> · <a href="#source-S5">Source S5</a> · <a href="#source-S6">Source S6</a> · <a href="#source-S7">Source S7</a> · <a href="#source-S8">Source S8</a> · <a href="#source-S9">Source S9</a> · <a href="#source-S10">Source S10</a> · <a href="#source-S11">Source S11</a> · <a href="#source-S12">Source S12</a> · <a href="#source-S13">Source S13</a> · <a href="#source-S14">Source S14</a></p>
+    </div>
+  </section>
+  <section class="section" id="provider-contacts"><h2>Who to contact</h2>
+    <p>Public business enquiry channels. Confirm availability, minimums, scope and price before making commitments.</p>
+    <div class="report-card contact-card">
+      <h3>FDDI Hyderabad</h3><p>Footwear design and training contact · Hyderabad</p>
+      <p><a href="https://fddiindia.com/contact">Campus enquiries</a> · <a href="mailto:hyderabadcampus@fddiindia.com">hyderabadcampus@fddiindia.com</a> · <a href="#source-S13">Source S13</a></p>
+      <p>Ask about footwear sampling, material testing and introductions to trained pattern makers or graduates. Confirm which services the campus offers to outside founders.</p></div><div class="report-card contact-card">
+      <h3>T-Works</h3><p>Hardware prototyping and fabrication · Hyderabad</p>
+      <p><a href="https://tworks.telangana.gov.in/contact">Engineering and prototyping enquiries</a> · <a href="mailto:enquiries@tworks.in">enquiries@tworks.in</a> · <a href="#source-S14">Source S14</a></p>
+      <p>Send drawings, dimensions, materials and quantities. Ask which workshop can handle the sample, what files it needs, and the price and lead time.</p></div><div class="report-card contact-card">
+      <h3>Danma</h3><p>Footwear manufacturing or sourcing · Serves Hyderabad</p>
+      <p><a href="https://danma.in/oem.html">Business email on publisher page</a> · <a href="mailto:hello@danma.in">hello@danma.in</a> · <a href="#source-S4">Source S4</a></p>
+      <p>Ask for samples, minimum quantity by size and colour, component and adhesive declarations, and the delivered cost.</p></div><div class="report-card contact-card">
+      <h3>JFF Footwear</h3><p>Footwear OEM and private label · Rayachoty, Andhra Pradesh</p>
+      <p><a href="https://www.jffstores.com/oem/">OEM enquiry and quote page</a> · <a href="#source-S9">Source S9</a></p>
+      <p>Send a sketch and proposed materials. Ask about prototype cost, minimums by size and colour, delivery to your market and written confirmation for every material and adhesive.</p></div><div class="report-card contact-card">
+      <h3>Condor Footwear Group</h3><p>Footwear contract manufacturing · Surat, Gujarat</p>
+      <p><a href="https://www.condorgroup.in/partner-us/contract-manufacturing/">Design and manufacturing enquiry</a> · <a href="#source-S10">Source S10</a></p>
+      <p>Ask whether it takes a pilot order for this construction. Request a sample quote, tooling ownership, minimum quantity and defect handling in writing.</p></div><div class="report-card contact-card">
+      <h3>TeamLease</h3><p>Contract and temporary staffing · India</p>
+      <p><a href="https://group.teamlease.com/contact-us/">Employer enquiry form</a> · <a href="#source-S7">Source S7</a></p>
+      <p>Send the worksite, shift pattern, skills, start date and headcount. Ask for an itemised quote, payroll responsibility and replacement terms.</p></div><div class="report-card contact-card">
+      <h3>Randstad India</h3><p>Local recruitment · Hyderabad</p>
+      <p><a href="https://www.randstad.in/our-offices/recruitment-agency-hyderabad_640/">Hyderabad office listing</a> · <a href="#source-S8">Source S8</a></p>
+      <p>Ask whether the office covers the role and contract type. Request a timeline, fee and candidate replacement terms.</p></div>
+  </section>
+  <section class="section" id="launch-roadmap"><h2>Roadmap from idea to first sales</h2>
+    <ol class="roadmap"><li>
+      <h3><span class="stage">Stage 0</span> Define the idea</h3>
+      <p>Write one page with the buyer, problem, geography, offer and the assumptions that could stop the project.</p><p class="milestone"><strong>Ready to advance when</strong> One buyer group and a testable problem are agreed.</p>
+    </li><li>
+      <h3><span class="stage">Stage 1</span> Validate the market</h3>
+      <p>Interview potential buyers and compare the alternatives they actually use. Record price, source and reason for choosing each option.</p><p class="milestone"><strong>Ready to advance when</strong> Recent buying behaviour and the reason for choosing your offer can be described from records.</p>
+    </li><li>
+      <h3><span class="stage">Stage 2</span> Specify the offer and sourcing</h3>
+      <p>Write the test offer, cost ceiling, delivery promise and acceptance checks. Shortlist vendors and people.</p><p class="milestone"><strong>Ready to advance when</strong> Input quotes and a feasible delivery plan support the pilot.</p>
+    </li><li>
+      <h3><span class="stage">Stage 3</span> Prototype and cost it</h3>
+      <p>Collect one signed-off sample, a bill of materials, two written supplier quotes and an inspection checklist by size.</p><p class="milestone"><strong>Ready to advance when</strong> A real sample or dry run meets the acceptance checks and yields a contribution estimate.</p>
+    </li><li>
+      <h3><span class="stage">Stage 4</span> Prepare the pilot</h3>
+      <p>Confirm applicable requirements, establish customer terms, and try the entire order, payment, delivery and refund flow.</p><p class="milestone"><strong>Ready to advance when</strong> One order can be accepted, delivered and supported end to end.</p>
+    </li><li>
+      <h3><span class="stage">Stage 5</span> Make the first sale</h3>
+      <p>Offer a small number of units or slots to the chosen customer group. Collect payment, fulfil and ask why they bought.</p><p class="milestone"><strong>Ready to advance when</strong> At least one paying customer receives the offer on the promised terms and the costs are recorded.</p>
+    </li><li>
+      <h3><span class="stage">Stage 6</span> Decide whether to repeat</h3>
+      <p>Review the first orders, contribution, defects, returns and buyer feedback. Adjust one weak assumption before running another batch.</p><p class="milestone"><strong>Ready to advance when</strong> A repeatable operating checklist, cash plan and improvement target are ready.</p>
+    </li></ol>
+  </section>
+
+    <section class="section" id="swot">
+      <h2>SWOT Analysis</h2>
+      <div class="swot-grid">
+
+          <div class="swot-quadrant swot-strengths">
+            <h3>Strengths</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+          <div class="swot-quadrant swot-weaknesses">
+            <h3>Weaknesses</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+          <div class="swot-quadrant swot-opportunities">
+            <h3>Opportunities</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+          <div class="swot-quadrant swot-threats">
+            <h3>Threats</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+      </div>
+    </section>
+
+    <section class="section" id="recommendations">
+      <h2>Strategic Recommendations</h2>
+      <div class="rec-list">
+
+    <article class="rec-card">
+      <header class="rec-header">
+        <span class="rec-index">1</span>
+        <h3 class="rec-action">Show customers one comparable design and a proposed price alongside the Monrow listing. Ask which they would choose and why.</h3>
+        <span class="badge priority-high">High priority</span>
+      </header>
+      <dl class="rec-body">
+        <dt>Observation</dt><dd>Monrow provides a documented online price for comparison.</dd>
+        <dt>Evidence</dt><dd>S2: Emel Black Sandals · Online advertised price ₹1,816</dd>
+        <dt>Interpretation</dt><dd>This price provides a comparison for similar footwear. Product style, fit, and returns affect whether the comparison is useful.</dd>
+        <dt>Action</dt><dd>Show customers one comparable design and a proposed price alongside the Monrow listing. Ask which they would choose and why.</dd>
+        <dt>Expected Outcome</dt><dd>Evidence of purchase intent at a stated price before committing to inventory.</dd>
+        <dt>Measurement</dt><dd>Record the stated price, preferred product, size, and number of shoppers who ask to be contacted when it is available.</dd>
+      </dl>
+    </article>
+      </div>
+
+    </section>
+
+    <section class="section" id="your-questions">
+      <h2>Your Questions</h2>
+      <div class="qa-list">
+
+    <div class="qa-item">
+      <p class="qa-question">Q1. What online prices do Monrow and Birkenstock publish for their vegan footwear?</p>
+      <p class="qa-answer">BIRKENSTOCK lists Boston Vegan Birko-Flor Nubuck at ₹8,490 online. Monrow lists Emel Black Sandals at ₹1,816 online.</p>
+      <span class="tag tag-fact">Source excerpt</span> <a href="#source-S1">Source S1</a> ·  <a href="#source-S2">Source S2</a>
+      <p><strong>Next step</strong> Compare the same product type, delivery and exchange terms. Confirm the exact branch or variant price before using it in a purchase decision.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q2. Which vegan footwear competitors have advertised online prices?</p>
+      <p class="qa-answer">BIRKENSTOCK lists Boston Vegan Birko-Flor Nubuck at ₹8,490 online. Monrow lists Emel Black Sandals at ₹1,816 online.</p>
+      <span class="tag tag-fact">Source excerpt</span> <a href="#source-S1">Source S1</a> ·  <a href="#source-S2">Source S2</a>
+      <p><strong>Next step</strong> Compare the same product type, delivery and exchange terms. Confirm the exact branch or variant price before using it in a purchase decision.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q3. Who can I contact for small-batch footwear manufacturing?</p>
+      <p class="qa-answer">Danma (Serves Hyderabad) lists footwear manufacturing or sourcing enquiries through its business email on publisher page. JFF Footwear (Rayachoty, Andhra Pradesh) lists footwear oem and private label enquiries through its oem enquiry and quote page. Condor Footwear Group (Surat, Gujarat) lists footwear contract manufacturing enquiries through its design and manufacturing enquiry.</p>
+      <span class="tag tag-fact">Source excerpt</span> <a href="#source-S4">Source S4</a> ·  <a href="#source-S9">Source S9</a> ·  <a href="#source-S10">Source S10</a>
+      <p><strong>Next step</strong> Ask for samples, minimum quantity by size and colour, component and adhesive declarations, and the delivered cost.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q4. Who can I contact for footwear design and prototyping?</p>
+      <p class="qa-answer">FDDI Hyderabad (Hyderabad) lists footwear design and training contact enquiries through its campus enquiries. T-Works (Hyderabad) lists hardware prototyping and fabrication enquiries through its engineering and prototyping enquiries.</p>
+      <span class="tag tag-fact">Source excerpt</span> <a href="#source-S13">Source S13</a> ·  <a href="#source-S14">Source S14</a>
+      <p><strong>Next step</strong> Ask about footwear sampling, material testing and introductions to trained pattern makers or graduates. Confirm which services the campus offers to outside founders.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q5. Who can I contact for temporary staffing in Hyderabad?</p>
+      <p class="qa-answer">TeamLease (India) lists contract and temporary staffing enquiries through its employer enquiry form. Randstad India (Hyderabad) lists local recruitment enquiries through its hyderabad office listing.</p>
+      <span class="tag tag-fact">Source excerpt</span> <a href="#source-S7">Source S7</a> ·  <a href="#source-S8">Source S8</a>
+      <p><strong>Next step</strong> Send the worksite, shift pattern, skills, start date and headcount. Ask for an itemised quote, payroll responsibility and replacement terms.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q6. How can I launch a small vegan-footwear pilot in Hyderabad?</p>
+      <p class="qa-answer">Choose one customer group and a problem they already spend time or money on. Interview potential buyers, compare what they use today, and scope one offer. Get the quotes needed to cost a small pilot, define success criteria, and ask for a paid trial before committing to a broader launch.</p>
+      <span class="tag tag-inference">Suggested action</span>
+      <p><strong>Next step</strong> Choose one buyer group and schedule three interviews about their most recent purchase.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q7. What is the average all-in cost of manufacturing a vegan sandal?</p>
+      <p class="qa-answer">The available sources do not establish the requested price or cost measure.</p>
+      <span class="tag tag-insufficient">Insufficient evidence</span>
+      <p><strong>Next step</strong> Request itemised, dated quotes for the same specifications, quantities and delivery terms. Compare all fees before estimating a typical cost.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q8. What are shoppers willing to pay for vegan flats in Hyderabad?</p>
+      <p class="qa-answer">The available sources do not measure the customer behaviour or commercial outcome in this question.</p>
+      <span class="tag tag-insufficient">Insufficient evidence</span>
+      <p><strong>Next step</strong> State the offer and price to target buyers, record paid orders or repeat purchases as appropriate, and compare the result with the proposed target.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q9. Are the advertised vegan sandals currently in stock in Hyderabad?</p>
+      <p class="qa-answer">Publisher listings do not establish current stock for the requested branch, size or variant.</p>
+      <span class="tag tag-insufficient">Insufficient evidence</span>
+      <p><strong>Next step</strong> Confirm the exact item and size with the branch before quoting delivery.</p>
+    </div>
+    <div class="qa-item">
+      <p class="qa-question">Q10. What branch prices do local retailers charge for the listed vegan sandals?</p>
+      <p class="qa-answer">The available sources do not establish the requested price or cost measure.</p>
+      <span class="tag tag-insufficient">Insufficient evidence</span>
+      <p><strong>Next step</strong> Request itemised, dated quotes for the same specifications, quantities and delivery terms. Compare all fees before estimating a typical cost.</p>
+    </div>
+      </div>
+    </section>
+    <section class="section" id="sources">
+    <h2>Research and sources</h2>
+    <p>Source excerpts show what the cited pages say. SWOT and proposed actions are interpretations of the available evidence.</p>
+
+    <ul class="source-list">
+    <li id="source-S1">
+      <strong>S1</strong>
+      <a href="https://www.birkenstock.in/products/boston-earthyvegan-birkoflornubuck-0-eva-u">Verified publisher page · Boston Vegan Birko-Flor Nubuck · BIRKENSTOCK</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S2">
+      <strong>S2</strong>
+      <a href="https://www.monrow.in/products/emel-black-sandals-ba24hw621bl">Verified publisher page · Emel Black Sandals · Monrow</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S3">
+      <strong>S3</strong>
+      <a href="https://www.monrow.in/pages/store-locator-1">Verified publisher page · monrow.in store locator</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S4">
+      <strong>S4</strong>
+      <a href="https://danma.in/oem.html">Verified resource · Danma services and enquiries</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S5">
+      <strong>S5</strong>
+      <a href="https://www.msmemart.com/member/aboutus/89654/nsic">Verified resource · NSIC MSME Global Mart</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S6">
+      <strong>S6</strong>
+      <a href="https://ncs.gov.in/udyamRegistration">Verified resource · National Career Service</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S7">
+      <strong>S7</strong>
+      <a href="https://group.teamlease.com/contact-us/">Verified resource · TeamLease employer enquiries</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S8">
+      <strong>S8</strong>
+      <a href="https://www.randstad.in/our-offices/recruitment-agency-hyderabad_640/">Verified resource · Randstad Hyderabad office</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S9">
+      <strong>S9</strong>
+      <a href="https://www.jffstores.com/oem/">Verified resource · JFF Footwear private label and OEM</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S10">
+      <strong>S10</strong>
+      <a href="https://www.condorgroup.in/partner-us/contract-manufacturing/">Verified resource · Condor Footwear contract manufacturing</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S11">
+      <strong>S11</strong>
+      <a href="https://fddiindia.com/campus-hyderabad">Verified resource · FDDI Hyderabad campus</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S12">
+      <strong>S12</strong>
+      <a href="https://www.bis.gov.in/product-certification/products-under-compulsory-certification/?lang=en">Verified resource · Bureau of Indian Standards compulsory certification</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S13">
+      <strong>S13</strong>
+      <a href="https://fddiindia.com/contact">Verified resource · FDDI Hyderabad campus contact</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li>
+    <li id="source-S14">
+      <strong>S14</strong>
+      <a href="https://tworks.telangana.gov.in/contact">Verified resource · T-Works product development enquiries</a>
+      <p>Retrieved 27 December 2026 at 5:05 pm</p>
+    </li></ul>
+  </section>
+
+    <footer class="footer">
+      <span>InsightForge &mdash; Strategic Business Intelligence, Evidence-Verified</span>
+      <span>Generated 27 December 2026 at 5:05 pm</span>
+    </footer>
+  </div>
+</body>
+</html>
