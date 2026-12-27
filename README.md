@@ -1,5 +1,7 @@
 # InsightForge
 
+[Open the reviewer demo](https://navaneethreddyav.github.io/InsightForge/) · [Read the sample report PDF](https://navaneethreddyav.github.io/InsightForge/sample-report.pdf)
+
 ## Local workspace demo
 
 Install Node 22+, Docker Compose and Ollama. Install the project dependencies with `npm ci --prefix backend` and `npm ci --prefix frontend`, and pull `gemma3:4b` and `qwen3:4b` in Ollama. Follow the [local demo setup](infra/local/README.md) for the Tavily Free key and `infra/local/start.sh`, then open [the workspace](http://localhost:5185/w).
