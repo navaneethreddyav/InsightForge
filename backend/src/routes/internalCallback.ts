@@ -8,7 +8,8 @@ import { sendReportEmail } from '../services/email/send.js';
 import { dispatchNextQueuedJob } from '../services/jobRunner.js';
 import { generatePdfFromHtml } from '../services/pdf/generate.js';
 import { renderReportHtml } from '../services/report/renderHtml.js';
-import { validateReportJson } from '../services/report/types.js';
+import { validateReportCompleteness, validateReportJson } from '../services/report/types.js';
+import type { CustomQuestion } from '../services/validation.js';
 import { serializeJobSummary } from '../services/serialize.js';
 
 export const internalCallbackRouter = Router();
@@ -104,8 +105,19 @@ internalCallbackRouter.post(
 
     if (type === 'result') {
       const validation = validateReportJson(body?.reportJson);
-      if (!validation.ok) {
-        res.status(400).json({ error: 'validation_failed', fields: validation.errors });
+      const submitted = JSON.parse(job.custom_questions_json) as CustomQuestion[];
+      const fields = validation.ok ? validateReportCompleteness(validation.value, submitted) : validation.errors;
+      if (!validation.ok || Object.keys(fields).length) {
+        const message = 'The workflow returned an incomplete or unsubstantiated report. No PDF was generated.';
+        updateJobStatus(job.id, {
+          status: 'failed',
+          failedStage: 'writing_report',
+          errorCode: 'report_quality_failed',
+          errorMessage: message,
+        });
+        insertEvent(job.id, 'error', { fromStatus: job.status, toStatus: 'failed', message });
+        dispatchNextQueuedJob();
+        res.status(422).json({ error: 'report_quality_failed', fields });
         return;
       }
       const report = validation.value;

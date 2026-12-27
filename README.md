@@ -1,5 +1,15 @@
 # InsightForge
 
+## Local workspace demo
+
+Install Node 22+, Docker Compose and Ollama. Install the project dependencies with `npm ci --prefix backend` and `npm ci --prefix frontend`, and pull `gemma3:4b` and `qwen3:4b` in Ollama. Follow the [local demo setup](infra/local/README.md) for the Tavily Free key and `infra/local/start.sh`, then open [the workspace](http://localhost:5185/w).
+
+Create a business profile, select the research geography, and choose **Start research**. The workspace sends the approved public terms to Tavily, checks publisher pages, and uses a separate local Ollama model to review the sourced claims before publishing. Open the report for verified leads under **Who to contact**, source links, the launch roadmap, and a PDF download. The current workspace uses PostgreSQL, Temporal, a local OIDC issuer, and S3-compatible local storage.
+
+Run `RUN_LIVE_RESEARCH=false infra/local/verify.sh` for the local regression suite. The [product blueprint](docs/product-blueprint/README.md) describes the hosted roadmap. The remainder of this README documents the original n8n prototype.
+
+## Original n8n prototype
+
 A ₹0-cost, fully local business-intelligence report generator. Submit a
 business (name, industry, location, optionally a website/competitors/target
 market/up to 10 custom questions), and InsightForge researches it on the

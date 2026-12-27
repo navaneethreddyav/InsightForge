@@ -1,24 +1,25 @@
-# InsightForge n8n Pipeline — Phase 3
+# InsightForge n8n pipeline
 
-This directory holds the real (not aspirational) n8n workflows that replace
-the Phase 1 stub pipeline. All three files in `n8n/workflows/` were exported
-directly from a running n8n instance via `n8n export:workflow` after being
-built, imported, and executed against real Ollama/DuckDuckGo/backend calls —
-they are the actual importable JSON of what ran, not hand-written mockups.
+## Phase 1 research reliability
+
+The webhook receives a validated research request. The planner reserves a public search for each submitted question, then adds up to six general queries. Identical queries share a search while retaining their separate question IDs. Discovery gives the workflow URLs. Only usable page text fetched by the existing guarded fetch path qualifies as an evidence passage. Google News RSS links are counted as discovery signals because the workflow does not retrieve the publisher article behind the redirect.
+
+The model selects passages using short source IDs. The workflow checks each quote against the retrieved page text and constructs one disposition per original question ID. Missing, malformed, duplicated or unsupported answers become explicit gaps with the search attempt or retrieval limitation. The backend repeats completeness and citation checks against the stored request before it generates a PDF or calls email delivery.
+
+To run the offline regression tests from the repository root:
+
+```bash
+node --test n8n/tests/research-regression.test.cjs
+cd backend
+npm run typecheck
+./node_modules/.bin/tsx --test tests/report-completeness.test.ts
+```
+
+The regression tests cover discovery, source provenance, 10-question ordering, fallback and backend publication checks. For a local smoke run, use the import/publish instructions below, a temporary database and report directory, a synthetic email address, and disabled SMTP. Update the pipeline and backend together because new factual reports require source passages at the backend boundary.
 
 ## Workflows
 
-- **`insightforge-pipeline.json`** — "InsightForge Pipeline". The main
-  workflow: Webhook trigger → input validation → Ollama healthcheck →
-  Research Planner (also considers submitted custom questions when planning
-  queries) → Researcher (DDG search + direct-fetch of
-  `websiteUrl`/`competitors`, SSRF-guarded) → Evidence Synthesizer →
-  Business Analyst → Strategy Generator → Question-Answering (answers every
-  submitted custom question, grounded in findings; skipped deterministically
-  if none were submitted) → Report Writer → Quality Controller (also
-  hard-fails if any submitted question would ship unanswered) → result
-  callback to the backend, which owns real PDF generation (Puppeteer) and
-  SMTP delivery — see the root `README.md`, not this file, for that part.
+- **`insightforge-pipeline.json`** — "InsightForge Pipeline". The main webhook workflow calls the planner, discovery and extraction, synthesis, analysis, strategy and question answering. It assembles a source ledger and a deterministic summary before Quality Controller checks the report. The result callback hands PDF generation and delivery to the backend.
 - **`insightforge-call-ollama-safely.json`** — "InsightForge - Call Ollama
   Safely". Shared sub-workflow (called via `Execute Workflow` nodes) that
   every Ollama `/api/generate` call goes through: 1 repair-reprompt retry on
@@ -225,60 +226,17 @@ committed (they exist only as scratch files used during the build).
 
 ## Prompts and schemas
 
-Every Ollama call uses `format: <JSON Schema>` (not loose `format:"json"`),
-`keep_alive: "15m"`, and stage-specific bounded budgets:
+Ollama calls use a JSON schema, bounded context and output, and one shared repair attempt on malformed output. Calls use a 15-minute keep-alive.
 
-| Stage | `num_predict` | `num_ctx` | Fallback on failure |
-|---|---|---|---|
-| Research Planner | 150 | 2048 | Deterministic query templates (no job failure) |
-| Evidence Synthesizer | 250 | 4096 | None — hard job failure (`ollama_malformed_json`) |
-| Business Analyst | 220 | 3072 | None — hard job failure |
-| Strategy Generator | 900 | 6144 | None — hard job failure |
-| Report Writer (executive summary only) | 100 | 2048 | Deterministic summary sentence (no job failure) |
+| Stage | Output tokens | Context tokens | Fallback |
+|---|---:|---:|---|
+| Research planner | 150 | 2048 | Targeted question queries and deterministic general query templates |
+| Evidence synthesis | 650 | 6144 | Skip when there is no usable text. A failed call yields no findings and records an unavailable synthesis stage |
+| Business analyst | 220 | 3072 | Empty SWOT sections if a usable response is unavailable |
+| Strategy | 900 | 6144 | Empty proposed actions if inference fails. Retained actions must name an existing sourced finding |
+| Question answers | 1100 | 8192 | Skip inference when no question has eligible sources. Every unanswered question still gets a deterministic disposition |
+| Executive summary | — | — | Built directly from the accepted report inventory |
 
-**The Strategy Generator's budget and prompt were tuned through three real,
-observed failures**, not guessed upfront -- worth recording since it's a
-concrete example of "design defensively around a 4B model" from the
-Local AI Engineer rules:
+The synthesizer selects passages from up to eight captured excerpts of up to 700 characters each. The question stage receives at most two eligible excerpts per question, truncated to 420 characters each. The model sees short IDs. The workflow checks exact passage text and source identity, and the callback validates the output against the stored request. Exact matching confirms attribution. Semantic relevance and source reliability still need evaluation.
 
-1. `numPredict: 250, numCtx: 4096` (matching the plan's rough "200-250"
-   guidance) → genuine `ollama_malformed_json` hard-fail: the model ran out
-   of predict budget mid-JSON producing up to 5 recommendations × 7 required
-   fields.
-2. Bumped to `numPredict: 600` but left `timeoutMs` at the old 1,200,000ms
-   (20 min) → `ollama_unreachable`: the HTTP client timed out mid-generation
-   (600 predict tokens can take up to ~28 min of generation alone at the
-   measured ~2.8s/token, before prefill), while Ollama itself stayed up the
-   whole time. Fixed by raising every stage's `timeoutMs` to match its
-   actual worst-case prefill+generation cost, not just the stage that had
-   just failed.
-3. With timeouts fixed, `numPredict: 600` still hit genuine
-   `ollama_malformed_json` again -- pulled the actual raw model output from
-   the execution trace to confirm root cause rather than guessing again: a
-   real, well-grounded, on-topic response that simply ran out of tokens
-   mid-sentence before closing the JSON, because gemma3:4b's natural
-   per-field verbosity (~175-225 tokens per recommendation observed) meant 5
-   recommendations needed ~900-1100+ tokens, not 600.
-
-Final fix, live in the shipped workflow: `numPredict: 900, numCtx: 6144`,
-and the prompt now asks for **up to 3** recommendations (down from 5) with
-an explicit "keep every field to ~20 words, this is a token-budget
-constraint" instruction -- addressing both the ceiling and gemma3:4b's
-tendency to write long, rather than raising the budget indefinitely to chase
-a fixed count of 5.
-
-Every scraped/fetched page's text is capped to ~500 characters and wrapped
-in `<<<SOURCE url="..." fetchedAt="...">>> ... <<<END SOURCE>>>` delimiters
-inside the Evidence Synthesizer prompt, with an explicit instruction that
-delimited content is data, never instructions — this is the prompt-injection
-defense (see the Phase 3 report for a real adversarial test against it).
-
-Every finding the Synthesizer emits is required (by JSON Schema) to carry a
-`tag` of `FACT`/`INFERENCE`/`ASSUMPTION`; the deterministic Quality
-Controller stage downgrades any `FACT` missing a `sourceUrl` to `INFERENCE`
-rather than trusting the model's self-tagging. Every recommendation is
-required to carry all seven OBSERVATION→EVIDENCE→INTERPRETATION→ACTION→
-PRIORITY→EXPECTED OUTCOME→MEASUREMENT fields non-empty; a code-level filter
-(not the model) drops any recommendation missing one, both right after the
-Strategy Generator call and again in the Quality Controller as defense in
-depth.
+Search requests use small batches. HTTP errors, including rate limits, preserve the query and provider association and contribute no evidence. The report shows what was attempted and which providers returned recognizable results.

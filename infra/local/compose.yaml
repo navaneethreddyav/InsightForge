@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    pull_policy: never
+    environment:
+      POSTGRES_PASSWORD: ${INSIGHTFORGE_LOCAL_DATABASE_PASSWORD:?Use the local verification runner}
+    ports:
+      - "127.0.0.1::5432"
+    healthcheck:
+      test: [CMD, pg_isready, -U, postgres]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  temporal:
+    image: temporalio/temporal:1.5.1
+    pull_policy: never
+    command: [server, start-dev, --ip, 0.0.0.0, --headless]
+    ports:
+      - "127.0.0.1::7233"
+  object-store:
+    image: localstack/localstack:3.8.1
+    pull_policy: never
+    environment:
+      SERVICES: s3
+    ports:
+      - "127.0.0.1::4566"

@@ -197,8 +197,57 @@ function renderRecommendationsSection(recs: ReportRecommendation[], droppedCount
     </section>`;
 }
 
+function renderCompetitorPrices(rows: ReportJson['competitorPrices']): string {
+  if (!rows?.length) return '';
+  const source = (id: string) => `<a href="#source-${escAttr(id)}">Source ${esc(id)}</a>`;
+  return `<section class="section" id="competitor-prices">
+    <h2>Competitor prices</h2>
+    <p>Advertised online prices in INR. The location source confirms a retailer listing in the target city. Check branch prices and availability separately.</p>
+    <table style="width:100%;border-collapse:collapse;text-align:left;font-size:12px">
+      <thead><tr><th>Retailer and product</th><th>Online price</th><th>Local presence</th></tr></thead>
+      <tbody>${rows.map(row => `<tr style="border-top:1px solid #dbe2ea;break-inside:avoid"><td style="padding:8px 6px"><strong>${esc(row.brand)}</strong><br>${esc(row.product)}</td>
+        <td style="padding:8px 6px">${row.from ? 'From ' : ''}₹${esc(row.amount.toLocaleString('en-IN'))}<br>${source(row.productSourceId)}</td>
+        <td style="padding:8px 6px">${row.storeSourceId ? `Store listing · ${source(row.storeSourceId)}` : 'Unverified'}</td></tr>`).join('')}</tbody>
+    </table>
+  </section>`;
+}
+
+function renderBusinessPlaybook(plan: ReportJson['businessPlaybook'], sources: ReportJson['evidenceSources']): string {
+  if (!plan) return '';
+  const state = { complete: 'Covered', partial: 'Partial evidence', insufficient: 'Evidence gap', not_applicable: 'Not applicable' };
+  const citations = (ids: string[]) => ids.map(id => `<a href="#source-${escAttr(id)}">Source ${esc(id)}</a>`).join(' · ');
+  const contacts = (plan.contactSourceIds ?? []).flatMap(id => {
+    const source = sources?.find(item => item.sourceId === id);
+    return source?.contact ? [{ ...source.contact, url: source.sourceUrl, id }] : [];
+  });
+  return `<section class="section" id="business-playbook">
+    <h2>Industry and entry plan</h2>
+    <p><strong>${esc(plan.topic)}</strong> · ${esc(plan.geography)}</p>
+    ${plan.decisionAnswers?.length ? `<div><h3>Decision answers</h3>${plan.decisionAnswers.map(row =>
+      `<div style="break-inside:avoid"><p><strong>${esc(row.question)}</strong> · ${esc(row.basis)}</p><p>${esc(row.answer)} ${citations(row.sourceIds)}</p></div>`).join('')}</div>` : ''}
+    ${plan.sections.map(item => `<div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>${esc(item.title)}</strong> · ${esc(state[item.status])}</p>
+      <ul>${item.points.map(point => `<li>${esc(point)}</li>`).join('')}</ul>
+      ${item.sourceIds.length ? `<p>${citations(item.sourceIds)}</p>` : ''}
+    </div>`).join('')}
+  </section>
+  ${contacts.length ? `<section class="section" id="provider-contacts"><h2>Who to contact</h2>
+    <p>Public business enquiry channels. Confirm availability, minimums, scope and price before making commitments.</p>
+    ${contacts.map(contact => `<div style="border-top:1px solid #e2e8f0;padding:8px 0;break-inside:avoid">
+      <p><strong>${esc(contact.organisation)}</strong> · ${esc(contact.role)} · ${esc(contact.location)}</p>
+      <p><a href="${escAttr(contact.url)}">${esc(contact.channel)}</a>${contact.email ? ` · <a href="mailto:${escAttr(contact.email)}">${esc(contact.email)}</a>` : ''} · ${citations([contact.id])}</p>
+      <p>${esc(contact.ask)}</p></div>`).join('')}
+  </section>` : ''}
+  <section class="section" id="launch-roadmap"><h2>Roadmap from idea to first sales</h2>
+    ${plan.roadmap.map(step => `<div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage ${esc(step.stage)} · ${esc(step.title)}</strong></p>
+      <p>${esc(step.work)}</p><p><strong>Ready to advance when</strong> ${esc(step.gate)}</p>
+    </div>`).join('')}
+  </section>`;
+}
+
 const BASIS_LABEL: Record<string, string> = {
-  FACT: 'Fact-based',
+  FACT: 'Source excerpt',
   INFERENCE: 'Inference',
   ASSUMPTION: 'Assumption (from your context)',
   INSUFFICIENT_EVIDENCE: 'Insufficient evidence',
@@ -213,11 +262,14 @@ const BASIS_CLASS: Record<string, string> = {
 function renderQuestionAnswer(qa: CustomQuestionAnswer): string {
   const basisClass = BASIS_CLASS[qa.basis] ?? 'tag-inference';
   const basisLabel = BASIS_LABEL[qa.basis] ?? esc(qa.basis);
+  const ids = qa.evidence?.map(item => item.sourceId) ?? (qa.sourceId ? [qa.sourceId] : []);
+  const citation = ids.filter(id => /^S[1-9]\d*$/.test(id)).map(id => ` <a href="#source-${escAttr(id)}">Source ${esc(id)}</a>`).join(' · ');
   return `
     <div class="qa-item">
-      <p class="qa-question">${esc(qa.question)}</p>
+      <p class="qa-question">${qa.questionId ? esc(qa.questionId) + '. ' : ''}${esc(qa.question)}</p>
       <p class="qa-answer">${esc(qa.answer)}</p>
-      <span class="tag ${basisClass}">${basisLabel}</span>
+      <span class="tag ${basisClass}">${basisLabel}</span>${citation}
+      ${qa.nextStep ? `<p><strong>Next step</strong> ${esc(qa.nextStep)}</p>` : ''}
     </div>`;
 }
 
@@ -383,18 +435,42 @@ const STYLES = `
 function renderResearchDiagnostics(diag: ReportJson['researchDiagnostics']): string {
   if (!diag) return '';
   const parts: string[] = [
-    `${esc(diag.queriesRun)} search ${diag.queriesRun === 1 ? 'query was' : 'queries were'} run across three independent public sources (DuckDuckGo, Wikipedia, and Google News).`,
+    `${esc(diag.queriesRun)} distinct search ${diag.queriesRun === 1 ? 'query was' : 'queries were'} attempted.`,
   ];
-  if (diag.ddgBlocked) {
-    parts.push('DuckDuckGo blocked automated access for this run, as it does for most automated requests.');
+  if (diag.providerResponses) {
+    const { ddg, wikipedia, googlenews } = diag.providerResponses;
+    parts.push(`Recognized responses: DuckDuckGo ${esc(ddg)}, Wikipedia ${esc(wikipedia)}, Google News ${esc(googlenews)}.`);
+  } else if (diag.ddgBlocked) {
+    parts.push('DuckDuckGo returned no usable search response.');
   }
   if (diag.wikipediaRejectedForRelevance > 0) {
     parts.push(
       `${esc(diag.wikipediaRejectedForRelevance)} Wikipedia ${diag.wikipediaRejectedForRelevance === 1 ? 'result was' : 'results were'} found but rejected as not genuinely related to this specific business.`,
     );
   }
-  parts.push('No result could be verified as specifically relevant, so none was used to manufacture a finding.');
+  if (typeof diag.pagesCollected === 'number') {
+    parts.push(`${esc(diag.pagesCollected)} distinct page excerpts were collected. Google News links were counted as discovery signals.`);
+  }
+  if (diag.synthesisUnavailable) parts.push('The finding synthesis stage did not return a usable result.');
   return `<p class="research-diagnostics">${parts.join(' ')}</p>`;
+}
+
+function renderSources(report: ReportJson): string {
+  const sources = report.evidenceSources ?? [];
+  const entries = sources.map(source => `
+    <li id="source-${escAttr(source.sourceId)}">
+      <strong>${esc(source.sourceId)}</strong>
+      ${isSafeLinkUrl(source.sourceUrl)
+        ? `<a href="${escAttr(source.sourceUrl)}">${esc(source.title || source.sourceUrl)}</a>`
+        : esc(source.title || source.sourceUrl)}
+      <p>Retrieved ${esc(formatDate(source.fetchedAt))}</p>
+    </li>`);
+  return `<section class="section" id="sources">
+    <h2>Research and sources</h2>
+    <p>Source excerpts show what the cited pages say. SWOT and proposed actions are interpretations of the available evidence.</p>
+    ${renderResearchDiagnostics(report.researchDiagnostics)}
+    ${entries.length ? `<ul>${entries.join('')}</ul>` : '<p>No source passages were cited in this report.</p>'}
+  </section>`;
 }
 
 export function renderReportHtml(report: ReportJson): string {
@@ -406,7 +482,6 @@ export function renderReportHtml(report: ReportJson): string {
         enough substantiated information. Rather than fill the gap with a plausible-sounding
         guess, this report states that plainly. Findings and recommendations below reflect
         only what could actually be verified.
-        ${renderResearchDiagnostics(report.researchDiagnostics)}
       </div>`
     : '';
 
@@ -439,10 +514,13 @@ export function renderReportHtml(report: ReportJson): string {
       <div class="exec-summary"><p>${esc(report.executiveSummary)}</p></div>
     </section>
 
+    ${renderCompetitorPrices(report.competitorPrices)}
     ${renderFindingsSection(report.findings)}
+    ${renderBusinessPlaybook(report.businessPlaybook, report.evidenceSources)}
     ${renderSwotSection(report.swot)}
     ${renderRecommendationsSection(report.recommendations, report.droppedRecommendationsCount)}
     ${renderCustomQuestionsSection(report.customQuestionAnswers)}
+    ${renderSources(report)}
 
     <footer class="footer">
       <span>InsightForge &mdash; Strategic Business Intelligence, Evidence-Verified</span>

@@ -1,0 +1,71 @@
+# Research and connector architecture
+
+## Selection and approval
+
+Start with Brave Search for discovery, Tavily for independent fallback and targeted corroboration, and a controlled first-party extractor for permitted sites. Start India-first official data with OGD India and RBI DBIE, add sector regulator and issuer registries per research brief. Validate provider independence empirically. Preserve sources fetched from publishers and record each provider's contribution. Fallbacks provide similar intent, with coverage gaps disclosed if equivalence fails.
+
+Commercial listings below are public-document snapshots dated 21 December 2026. Quotas marked account/dataset-specific or unconfirmed require procurement verification. No authenticated quota or legal permission was tested. Public access does not establish permission to cache content, show excerpts, aggregate reviews, send text to models or redistribute databases. The connector registry requires a plan/version, approved purposes, storage and excerpt rights, attribution, refresh interval, region restrictions, verified SLA if applicable and responsible owner before enablement.
+
+| Connector and role | Access, data and pricing | Limits and rights | Reliability, security and alternative |
+|---|---|---|---|
+| Brave Search · P0 | API key; ranked web/news URLs and snippets. $5/1,000 Search requests, $5 monthly credits, advertised 50 QPS | Check plan storage rights and publisher rights separately | Tenant query redaction, account token bucket and provider circuit; Tavily. [Pricing/docs](https://brave.com/search/api/) |
+| Tavily · P0 | API key; web results, snippets and optional extraction. 1,000 credits/month free, PAYG $0.008/credit | Credit weight varies by mode; verify plan QPS, data retention and TOS | Bound credits, disable unrestricted raw content, fall back to Brave or Exa. [Pricing](https://www.tavily.com/pricing) · [Terms](https://www.tavily.com/terms) |
+| Exa · P1 trial | API key; semantic discovery and separately metered content, prepaid usage. Lite/instant $4/1,000 and auto/fast $7/1,000 requests up to 10 results per call | Endpoint mode, result count, account rate and trial credit vary. Verify usage rights and content policy before storage | When Brave/Tavily show weak niche recall, benchmark Exa; drop excerpts when unlicensed. [Pricing](https://exa.ai/pricing) |
+| Google Programmable Search JSON API · excluded for new launch | Legacy keyed search responses. Closed to new customers; existing users directed to transition by Jan 1, 2027. Legacy documentation lists 100/day free and $5/1,000 up to 10k/day | Do not model legacy access as available. Site-bounded alternatives require independent assessment | No key provisioning; Brave or Tavily. [API status](https://developers.google.com/custom-search/v1/overview) |
+| Bing Search API · excluded | Standalone Bing APIs retired Aug 11, 2025. Azure Grounding is separately metered and contractually and technically different | No legacy free quota; do not assume raw result export or reuse from grounding | No legacy adapter; Brave or Tavily. [Microsoft notice](https://learn.microsoft.com/en-us/lifecycle/announcements/bing-search-api-retirement) |
+| Firecrawl · P1 extractor | API key; scrape pages to structured text. 1,000 credits/month free with two concurrent requests; 5,000 at $16 monthly equivalent on annual Hobby | Credits differ by tool. Review processor and publisher terms, content retention and supported geography | Send approved public URL only; fall back to controlled direct extraction. [Pricing](https://www.firecrawl.dev/pricing) |
+| Jina AI Reader · P1 trial | Reader HTTP API returns URL/PDF text; advertises free key with 10M tokens | Verify token replenishment, RPM, paid terms and third-party cache policies | Public-only URL, fixed host and response size limits; direct extractor or Firecrawl. [Reader docs](https://jina.ai/reader/) |
+| Direct web and Playwright · P0 HTTP / P1 browser | Public permitted sites; HTML or rendered text. Open-source browser tooling, own compute costs | Robots and site-specific contractual policy; bounded origin/bytes/time; no login or evasion | Isolated HTTP by default, browser only approved domains; fallback API, primary PDF or manual. [Playwright](https://playwright.dev/docs/intro) · [Robots standard](https://www.rfc-editor.org/rfc/rfc9309) |
+| SEC EDGAR · P1 | Public JSON and filings without API key, no usage fee | SEC fair-access ceiling 10 req/s; identify client and apply per-host throttle; issuer exhibits carry separate rights | Cache metadata as allowed, retry server errors; issuer IR pages. [APIs](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) · [Access policy](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) |
+| Companies House · P1 | Keyed public API for UK profiles and filings, free public data endpoints | 600 requests/5 min; personal data and attribution policies apply; check file rights | Bound cache and backoff; company-authored reports or official bulk data. [Developer guidelines](https://developer.company-information.service.gov.uk/developer-guidelines) |
+| World Bank · P0 | Free Indicators API v2, no authentication for public series | Dataset vintage and aggregation; check third-party exceptions and attribution | Cache series/metadata within policy; OECD/UN for equivalent indicator. [API](https://datahelpdesk.worldbank.org/knowledgebase/topics/125589-developer-information) · [Terms](https://www.worldbank.org/en/about/legal/terms-of-use-for-datasets) |
+| OECD · P1 | Public SDMX API, free under applicable terms; macro and sector series | Rate-limited, dimensions and revisions can change; dataset rights override defaults | Cache dimensional lookup, use compatible vintages, fallback World Bank. [API guide](https://www.oecd.org/en/data/insights/data-explainers/2024/09/api.html) |
+| UNdata · P1 | Public SDMX REST/SOAP or downloads; no advertised usage price or guaranteed quota | Coverage and update lag vary; confirm HTTPS and redistribution terms per series | Prefer curated download if secure endpoint unavailable; World Bank or national stats. [API and terms](https://data.un.org/Host.aspx?Content=API) |
+| OGD India, MoSPI, Census and RBI · P0/P1 | Dataset-specific CSV/API, OGD key for supported resources; public data published without usage fees for selected series | Verify Government Open Data License scope, Census vintage, frequency, quota and portal-specific terms; APIs not universal | Ingest declared snapshots and pin schema; sanctioned primary release or World Bank fallback. [OGD Help](https://data.gov.in/help) · [MoSPI](https://www.mospi.gov.in/) · [Census](https://censusindia.gov.in/) · [RBI DBIE](https://data.rbi.org.in/) |
+| OpenAlex · P1 | API key, works and institution metadata, CC0 dataset. $1 usage/day free per app, endpoint-based paid top-up | Rates and budgets vary by operation; rights for full text remain separate | Use metadata-only by default and respect 429 budget; Crossref DOI fallback. [Pricing](https://help.openalex.org/access/pricing/) |
+| Crossref · P1 | Free public REST metadata, polite client contact; paid Plus available | Header-published rate/concurrency; metadata may include abstracts with separate rights | Backoff and cache DOI metadata; OpenAlex or publisher. [REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) |
+| GDELT · P1 | Public GDELT news monitoring datasets and tooling; BigQuery charges may apply | Discovery signal; no underlying article rights, uneven coverage and SLA unconfirmed | Monitor stale feeds, dedupe syndication, corroborate through publisher RSS. [GDELT data](https://www.gdeltproject.org/data.html) |
+| Publisher RSS · P0 | Public XML or contracted feeds, usually free for public metadata; fees and rate depend on publisher | Respect source-specific redistribution and permitted commercial reuse | ETag/Last-Modified, hardened XML, strict limits, source schedule; official newsroom. [RSS specification](https://www.rssboard.org/rss-specification) |
+| Google Maps Platform Places · P1 conditional | Keyed matching/details routes; per-SKU, field-mask-dependent charging. Global Nearby Search Pro lists 5,000 free calls/mo and $32/1,000 in the first paid tier | Caching/storage and attribution policy; Place IDs have separate treatment; local account rates vary | Lock key to server, redact inputs, enforce spend cap, alternate open/licensed data. [Pricing](https://developers.google.com/maps/billing-and-pricing/pricing) · [Policies](https://developers.google.com/maps/documentation/places/web-service/policies) |
+| OSM/open geography · P1 | ODbL map data; hosted regional dataset or licensed provider, own infrastructure cost | Public Nominatim max 1 request/sec and usage restrictions; unsuitable for bulk SaaS | Tenant-safe geocoder and offline extracts; official census geometry or Places. [Nominatim policy](https://operations.osmfoundation.org/policies/nominatim/) · [OSM license](https://www.openstreetmap.org/copyright) |
+| Reviews, directories, forums and jobs · P1 contracted | Negotiated API, public licensed aggregates or approved publisher feed; cost/quota per agreement | Public visibility does not permit scraping; prohibit collecting personal profiles and review republishing by default | Sample without identifying authors, store approved aggregate, degrade to official statistics or permitted survey. [Reddit Data API terms](https://redditinc.com/policies/data-api-terms) |
+| Patent and regulatory databases · P1 | USPTO ODP datasets and national regulator public gazettes; public data downloads, credentials and limits depend on API | PatentsView migrated toward ODP; confirm endpoint before using. Effective dates and licensing vary by jurisdiction | Prefer verified datasets and official gazette. Use manual review when authority cannot be verified. [USPTO migration](https://www.uspto.gov/subscription-center/2026/patentsview-migrating-uspto-open-data-portal-march-20) · [India eGazette](https://egazette.gov.in/) |
+
+Estimate cost from a representative routed workload, including extra Exa results and Google Places field masks. Confirm account pricing and approval scope before committing. For industry reports/news, jobs and catalogues, do not substitute indirect summaries for a licensed source. Company-owned pages and filings are authoritative about their own claims, not independent proof of market-wide adoption. Patent references are a signal about disclosed inventions with jurisdiction and stage, not proof of product availability. Regulatory outputs require authoritative jurisdiction and effective-date checks.
+
+```mermaid
+flowchart LR
+  P[Validated research plan] --> B[Policy and budget broker]
+  B --> S[Search adapters]
+  B --> D[Official data adapters]
+  S --> U[Candidate source URLs]
+  U --> F[Sandboxed extraction]
+  D --> N[Normalize observations]
+  F --> N
+  N --> E[Versioned sources and evidence]
+  E --> A[Scoped evidence bundle]
+```
+
+## Lifecycle and quality gate
+
+```mermaid
+flowchart LR
+  Q[Question and objective IDs] --> T[Targeted query and category matrix]
+  T --> F[Retrieve and extract through broker]
+  F --> N[Normalize and deduplicate]
+  N --> S[Score credibility freshness and relevance]
+  S --> C[Check corroboration and conflict]
+  C --> E[Persist permitted anchored evidence]
+  E --> M[Map evidence to claim and question IDs]
+  M --> G{Coverage sufficient}
+  G -->|Bounded retry| T
+  G -->|Adequate or explicit gap| P[Evidence package and investigation log]
+```
+
+Each objective gets authoritative, discovery and negative-evidence query intents (for example alternate spelling, local region, time period or contradictory claim). Normalize date, units, geography and publisher family. Use primary/official and methodologically transparent sources first, independent reliable secondary reporting second, commercial or self-claims for their own product scope, then forums/reviews as anecdotal. Search snippets are discovery pointers unless their authoritative text is verified elsewhere. Claims needing a single authoritative document may use one source. Material comparatives and estimates require corroboration or downgraded confidence and a reason. Rank using versioned relevance, provenance/methodology and freshness dimensions, and expose the rationale. Do not convert a heuristic score to a calibrated probability.
+
+Record original and canonical URL, publisher/title, publication time with unknown allowed, retrieval timestamp, connector, search query ID, language, category, permitted text/object reference, relevant passage locators, evidence digest, extracted units, scope, credibility/freshness/relevance assessments and extraction status. Caching follows provider/publisher constraints. Deduplicate canonical URL and normalized content fingerprint; preserve independently published evidence and cluster syndicated copies as one provenance family. Normalize claim subject, metric, currency, date and geography before declaring a conflict. Keep both sides, weigh source authority and scope and record adjudication, or leave unresolved.
+
+An evidence bundle contains scoped evidence IDs, anchor metadata, confidence rationale, conflict IDs, missing objectives and connector failures. Multi-pass cap is original search budget and one supplemental loop for standard research. Propagate rights-blocked, stale, empty, partial and transport failures as typed diagnostics. Claim types are verified fact, estimate, assumption, hypothesis and recommendation. Only verified facts require directly supporting traceable evidence and adjudication. Estimates show inputs and uncertainty. Recommendations reference findings and a validation action. Models cannot fabricate URLs; citations resolve from existing IDs and publication joins.
+
+Broker interfaces separate `search`, `fetchPublic`, `readDataset` and `verifyCitation`. Each returns status, source references, timing, usage and failure class. Connectors enforce allowlisted endpoints, rights profiles and time budgets. Retrieved content is inert evidence. Private address, network and document controls are in [security](08-SECURITY-PRIVACY-AND-COMPLIANCE.md). Links to the [data model](06-DATABASE-AND-DATA-DICTIONARY.md) and [QA gates](09-TESTING-AND-QUALITY-STRATEGY.md).

@@ -1,0 +1,6 @@
+import type { NextFunction, Request, Response } from 'express';
+export function asyncRoute(handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    void handler(req, res, next).catch(next);
+  };
+}

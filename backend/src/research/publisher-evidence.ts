@@ -1,0 +1,140 @@
+import { isIP } from 'node:net';
+import { DiscoveryUnavailable, type DiscoveryCandidate, type tavilyExtract } from './discovery.js';
+import type { ReportEvidenceSource } from '../services/report/types.js';
+import type { storefrontOffer } from './storefront-price.js';
+
+const productPath = /\/(?:products?|item|p)\//i;
+const storePath = /\/(?:[^/]*store-locator|[^/]*brand-store|locations?)(?:[/-]|$)|\/[^/]+-store-in-[^/]+/i;
+const cataloguePath = /\/(?:collections?|catalogue|catalog|shop)\/|^\/pages\/(?:our-story|about-us)\/?$/i;
+const price = /(?:₹|\bINR\b|\bRs\.?)[ \t]*(\d[\d,]*(?:\.\d{1,2})?)/i;
+const productTerms = /\b(?:vegan|footwear|shoes?|sandals?|flats?|sliders?|sneakers?)\b/i;
+
+function publisherUrl(input: string) {
+  try {
+    const url = new URL(input);
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || !url.hostname.includes('.') ||
+        isIP(url.hostname) || /\.(?:local|internal|localhost|test|invalid|example)$/i.test(url.hostname)) return null;
+    url.hash = '';
+    return url;
+  } catch { return null; }
+}
+
+function words(text: string, limit: number) {
+  return text.trim().split(/\s+/).slice(0, limit).join(' ');
+}
+
+function matchesVeganFootwear(title: string) {
+  return /\bvegan\b/i.test(title) && productTerms.test(title.replace(/\bvegan\b/gi, ''));
+}
+
+export function cataloguePublishers(candidates: DiscoveryCandidate[]) {
+  return [...new Set(candidates.flatMap(candidate => {
+    const url = publisherUrl(candidate.url);
+    return url && (url.pathname === '/' || cataloguePath.test(url.pathname)) && matchesVeganFootwear(candidate.title)
+      ? [url.hostname.replace(/^www\./, '')] : [];
+  }))].slice(0, 3);
+}
+
+export function productPublishers(candidates: DiscoveryCandidate[]) {
+  return [...new Set(candidates.flatMap(candidate => {
+    const url = publisherUrl(candidate.url);
+    return url && productPath.test(url.pathname) ? [url.hostname.replace(/^www\./, '')] : [];
+  }))].slice(0, 3);
+}
+
+function publisherLines(raw: string) {
+  return raw.split('\n').map(line => line.replace(/^[#>*\s]+/, '').replaceAll(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+function listingPassage(lines: string[], title: string, sourceUrl: string, veganRequested: boolean) {
+  const product = title.split(/ [-–—|] /)[0];
+  const slug = new URL(sourceUrl).pathname.split('/').at(-1) ?? '';
+  const productWords = [...new Set(slug.toLowerCase().match(/[a-z]{4,}/g) ?? [])];
+  const index = lines.findIndex(line => {
+    if (line.length < 18 || line.length > 150 || (veganRequested && !/\bvegan\b/i.test(line))) return false;
+    const tokens = new Set(line.toLowerCase().match(/[a-z]{4,}/g) ?? []);
+    return line.toLowerCase().includes(product.toLowerCase()) ||
+      (productWords.length >= 3 && productWords.filter(word => tokens.has(word)).length >= Math.max(3, productWords.length - 1));
+  });
+  if (index < 0) return;
+  const nearby = lines.slice(index + 1, index + 9);
+  const advertised = nearby.find(line => /\b(?:sale|current|offer) price\b/i.test(line) && price.test(line));
+  const amount = advertised?.match(price)?.[1] ?? nearby.map(line => line.match(/^₹\s*(\d[\d,]*(?:\.\d{1,2})?)\s*MRP\s*₹/i)?.[1]).find(Boolean);
+  return words(lines[index], 14) + (amount ? ` · Advertised price ₹${amount}` : ' · Listed product');
+}
+
+async function collectPublisherEvidence(
+  candidates: DiscoveryCandidate[], queries: string[], geography: string,
+  extract: ReturnType<typeof tavilyExtract>, signal: AbortSignal, verifyPrice?: typeof storefrontOffer,
+) {
+  const selected = new Map<string, { title: string; kind: 'product' | 'store' | 'catalogue' }>();
+  const storeHosts = new Set<string>();
+  const productHosts = new Set<string>();
+  const veganRequested = /\bvegan\b/i.test(queries.join(' '));
+  let products = 0;
+  const city = geography.split(',')[0].trim().toLowerCase();
+  const priority = (candidate: DiscoveryCandidate) => productPath.test(candidate.url) ? 5 : storePath.test(candidate.url)
+    ? (candidate.url.toLowerCase().includes(city) ? 4 : 3) : cataloguePath.test(candidate.url) ? 2 : 0;
+  const ordered = [...candidates].sort((a, b) => priority(b) - priority(a));
+  for (const candidate of ordered) {
+    const url = publisherUrl(candidate.url);
+    if (!url || selected.has(url.href)) continue;
+    const product = productPath.test(url.pathname);
+    const store = storePath.test(url.pathname) || url.hostname.startsWith('stores.');
+    const catalogue = veganRequested && matchesVeganFootwear(candidate.title) && (url.pathname === '/' || cataloguePath.test(url.pathname));
+    if (!product && !store && !catalogue) continue;
+    if (store && storeHosts.has(url.hostname)) continue;
+    const host = url.hostname.replace(/^www\./, '');
+    if (product && (products >= 3 || productHosts.has(host) || /\.(?:oembed|json)$/i.test(url.pathname))) continue;
+    if (product && /\b(?:vegan|footwear|shoes?|sandals?)\b/i.test(queries.join(' ')) && !productTerms.test(candidate.title)) continue;
+    selected.set(url.href, { title: candidate.title, kind: product ? 'product' : store ? 'store' : 'catalogue' });
+    if (store) storeHosts.add(url.hostname);
+    if (product) {
+      products++;
+      productHosts.add(host);
+    }
+    if (selected.size === 5) break;
+  }
+  if (!selected.size) return { sources: [], outcome: 'no_publisher_candidates' };
+  const fetchedAt = new Date().toISOString();
+  const prices = verifyPrice ? await Promise.all([...selected].filter(([, item]) => item.kind === 'product')
+    .map(([url]) => verifyPrice(url, veganRequested, signal))) : [];
+  const priced: Omit<ReportEvidenceSource, 'sourceId'>[] = prices.flatMap(offer => offer ? [{
+    sourceUrl: offer.url, title: `Verified publisher page · ${offer.title} · ${offer.brand}`,
+    passage: `${offer.title} · Online advertised price ${offer.from ? 'from ' : ''}₹${offer.amount.toLocaleString('en-IN')}`,
+    fetchedAt, market: { kind: 'product', brand: offer.brand, product: offer.title, amount: offer.amount, from: offer.from },
+  }] : []);
+  const seen = new Set(priced.map(source => source.sourceUrl));
+  const pending = [...selected.keys()].filter(url => !seen.has(url.split(/[?#]/, 1)[0]));
+  if (!pending.length) return { sources: priced, outcome: priced.length ? 'verified' : 'no_matching_publisher_text' };
+  try {
+    const results = await extract(pending, queries.join(' ').slice(0, 300), signal);
+    const sources: Omit<ReportEvidenceSource, 'sourceId'>[] = results.flatMap(({ url, raw_content }) => {
+      const sourceUrl = publisherUrl(url)?.href;
+      const source = sourceUrl && selected.get(sourceUrl);
+      if (!sourceUrl || !source || seen.has(sourceUrl)) return [];
+      const lines = publisherLines(raw_content);
+      const address = source.kind === 'store' && city.length >= 3 ? lines.find(line =>
+        line.length >= 25 && line.length <= 240 && line.toLowerCase().includes(city) &&
+        /\b\d{5,6}\b/.test(line) && !/@|\b(?:phone|email|whatsapp)\b/i.test(line)) : undefined;
+      const catalogueLine = source.kind === 'catalogue' && /add to cart|regular price|shop all|\bMRP\b|₹/i.test(raw_content)
+        ? lines.find(line => line.length >= 25 && line.length <= 150 && matchesVeganFootwear(line)) : undefined;
+      const catalogueTag = source.kind === 'catalogue' && cataloguePath.test(new URL(sourceUrl).pathname) && price.test(raw_content)
+        ? lines.map(line => line.match(/\bvegan,\s*PETA-approved\b/i)?.[0]).find(Boolean) : undefined;
+      const passage = source.kind === 'product' ? listingPassage(lines, source.title, sourceUrl, veganRequested)
+        : address ? words(address, 20) : catalogueLine ? words(catalogueLine, 20)
+        : catalogueTag ? `Publisher catalogue label: ${catalogueTag}` : undefined;
+      if (!passage || passage.length < 25) return [];
+      seen.add(sourceUrl);
+      const website = new URL(sourceUrl).hostname.replace(/^www\./, '');
+      return [{ sourceUrl, title: `Verified publisher page · ${source.kind === 'store' ? website + ' store locator' : source.title}`, passage, fetchedAt,
+        ...(address ? { market: { kind: 'store' as const, city: geography.split(',')[0].trim() } } : {}) }];
+    });
+    return { sources: [...priced, ...sources], outcome: priced.length || sources.length ? 'verified' : 'no_matching_publisher_text' };
+  } catch (error) {
+    if (!(error instanceof DiscoveryUnavailable)) throw error;
+    return { sources: priced, outcome: priced.length ? 'verified' : error.reason };
+  }
+}
+
+export { collectPublisherEvidence };

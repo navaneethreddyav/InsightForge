@@ -24,6 +24,7 @@ import puppeteer from 'puppeteer';
 export interface GeneratePdfOptions {
   /** Optional page-number footer. Off by default to keep the common case simple. */
   headerFooter?: boolean;
+  offline?: boolean;
 }
 
 export async function generatePdfFromHtml(html: string, options: GeneratePdfOptions = {}): Promise<Buffer> {
@@ -32,6 +33,10 @@ export async function generatePdfFromHtml(html: string, options: GeneratePdfOpti
   });
   try {
     const page = await browser.newPage();
+    if (options.offline) {
+      await page.setOfflineMode(true);
+      await page.setJavaScriptEnabled(false);
+    }
     await page.setContent(html, { waitUntil: 'load' });
     const pdfUint8 = await page.pdf({
       format: 'A4',

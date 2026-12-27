@@ -9,6 +9,7 @@ export type FindingTag = 'FACT' | 'INFERENCE' | 'ASSUMPTION';
 export interface ReportFinding {
   claim: string;
   tag: FindingTag;
+  sourceId?: string;
   sourceUrl?: string | null;
   date?: string | null;
   // Present when the Quality Controller downgraded a FACT lacking a
@@ -28,9 +29,67 @@ export interface ReportSwot {
 export type CustomQuestionBasis = 'FACT' | 'INFERENCE' | 'ASSUMPTION' | 'INSUFFICIENT_EVIDENCE';
 
 export interface CustomQuestionAnswer {
+  questionId?: string;
   question: string;
   answer: string;
   basis: CustomQuestionBasis;
+  sourceId?: string;
+  evidence?: { sourceId: string; passage: string }[];
+  nextStep?: string;
+}
+
+export interface ProviderContact {
+  organisation: string;
+  role: string;
+  location: string;
+  channel: string;
+  email?: string;
+  ask: string;
+}
+
+export interface DecisionAnswer {
+  question: string;
+  answer: string;
+  basis: 'Verified evidence' | 'Suggested action' | 'Evidence gap';
+  sourceIds: string[];
+}
+
+export interface ReportEvidenceSource {
+  sourceId: string;
+  sourceUrl: string;
+  title: string;
+  fetchedAt: string;
+  passage: string;
+  market?: { kind: 'product'; brand: string; product: string; amount: number; from: boolean } | { kind: 'store'; city: string };
+  contact?: ProviderContact;
+}
+
+export interface CompetitorPrice {
+  brand: string;
+  product: string;
+  amount: number;
+  from: boolean;
+  productSourceId: string;
+  storeSourceId?: string;
+}
+
+export const PLAYBOOK_SECTIONS = [
+  'industry', 'customers', 'competition', 'strategy', 'sourcing', 'economics', 'risks', 'operations', 'coverage',
+] as const;
+
+export interface BusinessPlaybook {
+  topic: string;
+  geography: string;
+  sections: {
+    id: typeof PLAYBOOK_SECTIONS[number];
+    title: string;
+    status: 'complete' | 'partial' | 'insufficient' | 'not_applicable';
+    points: string[];
+    sourceIds: string[];
+  }[];
+  roadmap: { stage: number; title: string; work: string; gate: string }[];
+  contactSourceIds?: string[];
+  decisionAnswers?: DecisionAnswer[];
 }
 
 export type RecommendationPriority = string; // e.g. "High" | "Medium" | "Low"
@@ -54,6 +113,10 @@ export interface ResearchDiagnostics {
   queriesRun: number;
   ddgBlocked: boolean;
   wikipediaRejectedForRelevance: number;
+  providerResponses?: { ddg: number; wikipedia: number; googlenews: number };
+  newsLinks?: number;
+  pagesCollected?: number;
+  synthesisUnavailable?: boolean;
 }
 
 export interface ReportJson {
@@ -67,6 +130,9 @@ export interface ReportJson {
   swot: ReportSwot;
   recommendations: ReportRecommendation[];
   evidenceSourceCount: number;
+  evidenceSources?: ReportEvidenceSource[];
+  competitorPrices?: CompetitorPrice[];
+  businessPlaybook?: BusinessPlaybook;
   rejectedSourceCount: number;
   droppedRecommendationsCount: number;
   customQuestionAnswers: CustomQuestionAnswer[];
@@ -195,6 +261,9 @@ export function validateReportJson(input: unknown): ReportJsonValidation {
       if (typeof item.basis !== 'string' || !VALID_BASIS.includes(item.basis as CustomQuestionBasis)) {
         errors[`customQuestionAnswers[${i}].basis`] = `basis must be one of: ${VALID_BASIS.join(', ')}`;
       }
+      if (item.nextStep !== undefined && (typeof item.nextStep !== 'string' || !item.nextStep.trim())) errors[`customQuestionAnswers[${i}].nextStep`] = 'A next step must be text.';
+      if (item.evidence !== undefined && (!Array.isArray(item.evidence) || !item.evidence.length || item.evidence.length > 6 || item.evidence.some(entry =>
+        !entry || typeof entry.sourceId !== 'string' || typeof entry.passage !== 'string'))) errors[`customQuestionAnswers[${i}].evidence`] = 'Evidence must cite up to six source passages.';
     }
   }
 
@@ -208,9 +277,145 @@ export function validateReportJson(input: unknown): ReportJsonValidation {
     errors.droppedRecommendationsCount = 'droppedRecommendationsCount must be a number';
   }
 
+  if (r.evidenceSources !== undefined) {
+    if (!Array.isArray(r.evidenceSources)) {
+      errors.evidenceSources = 'evidenceSources must be an array';
+    } else {
+      const ids = new Set<string>();
+      for (const [index, source] of r.evidenceSources.entries()) {
+        const key = `evidenceSources[${index}]`;
+        if (!source || typeof source !== 'object' || typeof source.sourceId !== 'string' ||
+            !/^S[1-9]\d*$/.test(source.sourceId) || ids.has(source.sourceId) ||
+            typeof source.title !== 'string' || typeof source.passage !== 'string' ||
+            source.passage.trim().length < 25 || typeof source.fetchedAt !== 'string' ||
+            !Number.isFinite(Date.parse(source.fetchedAt)) || !isHttpReference(source.sourceUrl)) {
+          errors[key] = 'Source must have a unique ID, web URL, passage and retrieval timestamp';
+          continue;
+        }
+        ids.add(source.sourceId);
+        const contact = source.contact;
+        if (contact !== undefined && (!contact ||
+            ['organisation', 'role', 'location', 'channel', 'ask'].some(field => typeof contact[field] !== 'string' || !contact[field].trim()) ||
+            (contact.email !== undefined && (typeof contact.email !== 'string' || !/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(contact.email))))) {
+          errors[`${key}.contact`] = 'A contact must identify an organisation, public channel and proposed request.';
+        }
+      }
+    }
+  }
+  if (r.competitorPrices !== undefined && (!Array.isArray(r.competitorPrices) || r.competitorPrices.some(row =>
+    !row || typeof row.brand !== 'string' || !row.brand.trim() || typeof row.product !== 'string' || !row.product.trim() ||
+    !Number.isFinite(row.amount) || row.amount <= 0 || typeof row.from !== 'boolean' ||
+    typeof row.productSourceId !== 'string' || (row.storeSourceId !== undefined && typeof row.storeSourceId !== 'string')))) {
+    errors.competitorPrices = 'Price rows require verified evidence and a positive amount.';
+  }
+  if (r.businessPlaybook !== undefined) {
+    const plan = r.businessPlaybook as BusinessPlaybook | null;
+    if (!plan || typeof plan.topic !== 'string' || !plan.topic.trim() || typeof plan.geography !== 'string' ||
+        !Array.isArray(plan.sections) || plan.sections.length !== PLAYBOOK_SECTIONS.length ||
+        plan.sections.some((section, index) => !section || section.id !== PLAYBOOK_SECTIONS[index] ||
+          typeof section.title !== 'string' || !section.title.trim() || !['complete', 'partial', 'insufficient', 'not_applicable'].includes(section.status) ||
+          !isStringArray(section.points) || section.points.length < 2 || section.points.some(point => !point.trim()) ||
+          !isStringArray(section.sourceIds)) ||
+        (plan.contactSourceIds !== undefined && !isStringArray(plan.contactSourceIds)) ||
+        (plan.decisionAnswers !== undefined && (!Array.isArray(plan.decisionAnswers) || plan.decisionAnswers.length !== 4 ||
+          plan.decisionAnswers.some(row => !row || typeof row.question !== 'string' || typeof row.answer !== 'string' ||
+            !['Verified evidence', 'Suggested action', 'Evidence gap'].includes(row.basis) || !isStringArray(row.sourceIds)))) ||
+        !Array.isArray(plan.roadmap) || plan.roadmap.length !== 7 || plan.roadmap.some((step, index) =>
+          !step || step.stage !== index || [step.title, step.work, step.gate].some(text => typeof text !== 'string' || !text.trim()))) {
+      errors.businessPlaybook = 'The business plan requires all coverage sections and stages 0–6.';
+    }
+  }
+
   if (Object.keys(errors).length > 0) {
     return { ok: false, errors };
   }
 
   return { ok: true, value: input as unknown as ReportJson };
+}
+
+function isHttpReference(value: unknown): boolean {
+  if (typeof value !== 'string') return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+export function validateReportCompleteness(
+  report: ReportJson,
+  submitted: readonly { question: string }[],
+): Record<string, string> {
+  const errors: Record<string, string> = {};
+  if (report.qcPassed === false) errors.qcPassed = 'The workflow rejected this report';
+  const sources = new Map((report.evidenceSources ?? []).map(source => [source.sourceId, source]));
+  const cited = new Set<string>();
+  const supports = (sourceId: string | undefined, passage: string, expectedUrl?: string | null) => {
+    const source = sourceId ? sources.get(sourceId) : undefined;
+    if (!source || passage.length < 25 || !source.passage.includes(passage) ||
+        (expectedUrl !== undefined && source.sourceUrl !== expectedUrl)) return false;
+    cited.add(source.sourceId);
+    return true;
+  };
+  if (report.customQuestionAnswers.length !== submitted.length) {
+    errors.customQuestionAnswers = 'Every submitted question must have exactly one disposition';
+  }
+  for (const [index, answer] of report.customQuestionAnswers.entries()) {
+    if (answer.question !== submitted[index]?.question ||
+        (report.evidenceSources !== undefined && answer.questionId !== `Q${index + 1}`) ||
+        (answer.basis !== 'INSUFFICIENT_EVIDENCE' && (answer.evidence?.length
+          ? !answer.evidence.every(item => supports(item.sourceId, item.passage))
+          : !supports(answer.sourceId, answer.answer)))) {
+      errors[`customQuestionAnswers[${index}]`] = 'Question identity or evidence passage does not match';
+    }
+  }
+  for (const [index, finding] of report.findings.entries()) {
+    if (finding.tag !== 'ASSUMPTION' && (!finding.sourceUrl ||
+        !supports(finding.sourceId, finding.claim, finding.sourceUrl))) {
+      errors[`findings[${index}]`] = 'Finding does not match its cited source passage';
+    }
+  }
+  const findingReferences = new Set(report.findings.filter(finding => finding.sourceId && finding.tag !== 'ASSUMPTION')
+    .map(finding => `${finding.sourceId}: ${finding.claim}`));
+  for (const [index, recommendation] of report.recommendations.entries()) {
+    if (!findingReferences.has(recommendation.evidence)) {
+      errors[`recommendations[${index}]`] = 'Proposed action must reference a sourced finding';
+    }
+  }
+  for (const [index, row] of (report.competitorPrices ?? []).entries()) {
+    const offer = sources.get(row.productSourceId);
+    const store = row.storeSourceId ? sources.get(row.storeSourceId) : undefined;
+    const info = offer?.market;
+    const samePublisher = offer && store && store.market?.kind === 'store' &&
+      new URL(offer.sourceUrl).hostname.replace(/^www\./, '') === new URL(store.sourceUrl).hostname.replace(/^www\./, '');
+    if (info?.kind !== 'product' || info.brand !== row.brand || info.product !== row.product ||
+        info.amount !== row.amount || info.from !== row.from || !cited.has(row.productSourceId) ||
+        (row.storeSourceId && (!samePublisher || !cited.has(row.storeSourceId)))) {
+      errors[`competitorPrices[${index}]`] = 'Price and local presence must match their cited first-party sources.';
+    }
+  }
+  for (const section of report.businessPlaybook?.sections ?? []) {
+    for (const id of section.sourceIds) {
+      const source = sources.get(id);
+      if (!source || (!cited.has(id) && !source.title.startsWith('Verified resource · '))) {
+        errors[`businessPlaybook.${section.id}`] = 'Section citations must point to verified evidence.';
+      } else cited.add(id);
+    }
+  }
+  for (const id of report.businessPlaybook?.contactSourceIds ?? []) {
+    if (!sources.get(id)?.contact || !cited.has(id)) errors.businessContacts = 'Contact leads must cite the validated public contact source.';
+  }
+  for (const row of report.businessPlaybook?.decisionAnswers ?? []) {
+    if ((row.basis === 'Verified evidence' && !row.sourceIds.length) || row.sourceIds.some(id => !cited.has(id))) {
+      errors.decisionAnswers = 'Decision answers must use cited evidence for factual claims.';
+    }
+  }
+  if (sources.size !== report.evidenceSourceCount || cited.size !== sources.size) {
+    errors.evidenceSources = 'Source count must match the sources cited in findings and answers';
+  }
+  if (report.insufficientEvidence !== (cited.size === 0) || (cited.size === 0 && report.recommendations.length)) {
+    errors.insufficientEvidence = 'Report coverage does not match the validated evidence';
+  }
+  return errors;
 }

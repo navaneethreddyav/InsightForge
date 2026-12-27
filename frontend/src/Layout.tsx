@@ -11,13 +11,16 @@ export default function Layout() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <span className="text-lg font-semibold text-slate-900">InsightForge</span>
-          <nav aria-label="Main navigation" className="flex gap-2">
+          <nav aria-label="Main navigation" className="flex flex-wrap gap-2">
+            <NavLink to="/w" className={navLinkClass}>Workspace</NavLink>
+            {import.meta.env.VITE_INSIGHTFORGE_WORKSPACE !== 'true' && <>
             <NavLink to="/" end className={navLinkClass}>
               New Report
             </NavLink>
             <NavLink to="/reports" className={navLinkClass}>
               Past Reports
             </NavLink>
+            </>}
           </nav>
         </div>
       </header>
