@@ -103,7 +103,7 @@ function verifyContact(candidate: DiscoveryCandidate, url: URL, raw: string, geo
   const enquiryQuote = email ?? channelLine?.match(enquiry)?.[0];
   return {
     title: `Verified resource · ${organisation} services and enquiries`, sourceUrl: url.href, fetchedAt: new Date().toISOString(),
-    passage: `${organisation} publisher excerpts for ${intent.role.toLowerCase()} and ${city} service coverage: “${serviceQuote}” / “${placeQuote}” / “${enquiryQuote}”. Office location unconfirmed.`,
+    passage: `${organisation} publisher excerpts for ${intent.role.toLowerCase()} and ${city} service coverage: “${serviceQuote}” / “${placeQuote}” / “${enquiryQuote}”.`,
     contact: { organisation, role: intent.role, location: `Serves ${city}`, channel: email ? 'Business email on publisher page' : 'Publisher enquiry page',
       ...(email && { email }), ask: intent.ask },
   };
