@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>InsightForge Report — Appointment scheduling software concept</title>
+  <style>
+  :root {
+    --ink: #1a1f2b;
+    --ink-soft: #4a5164;
+    --border: #e2e5ec;
+    --bg: #ffffff;
+    --bg-soft: #f7f8fb;
+    --brand: #1f4fd8;
+    --brand-soft: #eaf0ff;
+    --amber-bg: #fff6e5;
+    --amber-border: #f2c675;
+    --amber-ink: #7a4b00;
+    --fact-bg: #e7f6ec;
+    --fact-ink: #206036;
+    --inference-bg: #eaf0ff;
+    --inference-ink: #1f3fa0;
+    --assumption-bg: #fdeee0;
+    --assumption-ink: #8a4a10;
+    --high-bg: #fde7e7;
+    --high-ink: #8f2323;
+    --medium-bg: #fff2d9;
+    --medium-ink: #7a5200;
+    --low-bg: #e7f6ec;
+    --low-ink: #206036;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .page { max-width: 760px; margin: 0 auto; padding: 40px 36px 56px; }
+  .masthead { border-bottom: 3px solid var(--brand); padding-bottom: 18px; margin-bottom: 24px; }
+  .masthead .brand { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand); font-weight: 700; margin-bottom: 10px; }
+  .masthead h1 { font-size: 28px; margin: 0 0 6px; color: var(--ink); }
+  .masthead .meta { color: var(--ink-soft); font-size: 13px; margin: 0; }
+
+  .notice-banner {
+    background: var(--amber-bg);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-ink);
+    border-radius: 8px;
+    padding: 14px 16px;
+    margin-bottom: 24px;
+    font-size: 13px;
+    page-break-inside: avoid;
+  }
+  .notice-banner strong { display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .research-diagnostics { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--amber-border); font-size: 12px; line-height: 1.5; }
+
+  .stat-row { display: flex; gap: 12px; margin-bottom: 26px; page-break-inside: avoid; }
+  .stat-tile { flex: 1; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px; text-align: center; }
+  .stat-value { font-size: 20px; font-weight: 700; color: var(--brand); }
+  .stat-label { font-size: 10.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
+
+  .section { margin-bottom: 30px; }
+  .section h2 {
+    font-size: 16px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin: 0 0 14px;
+    page-break-after: avoid;
+  }
+
+  .exec-summary { background: var(--brand-soft); border-left: 4px solid var(--brand); border-radius: 6px; padding: 16px 18px; font-size: 14.5px; page-break-inside: avoid; }
+  .exec-summary p { margin: 0; }
+
+  .empty-note {
+    background: var(--bg-soft);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    color: var(--ink-soft);
+    font-style: italic;
+    font-size: 13.5px;
+  }
+
+  .findings-list { list-style: none; margin: 0; padding: 0; }
+  .finding-item { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); page-break-inside: avoid; }
+  .finding-item:last-child { border-bottom: none; }
+  .finding-body { flex: 1; }
+  .finding-claim { margin: 0 0 4px; font-size: 13.5px; }
+  .finding-meta { margin: 0; font-size: 11.5px; color: var(--ink-soft); word-break: break-all; }
+  .finding-source { color: var(--brand); text-decoration: none; }
+  .finding-source--none { font-style: italic; }
+  .finding-downgrade { margin-top: 4px; font-size: 10.5px; color: var(--assumption-ink); }
+
+  .tag { flex-shrink: 0; display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 3px 8px; border-radius: 999px; height: fit-content; white-space: nowrap; }
+  .tag-fact { background: var(--fact-bg); color: var(--fact-ink); }
+  .tag-inference { background: var(--inference-bg); color: var(--inference-ink); }
+  .tag-assumption { background: var(--assumption-bg); color: var(--assumption-ink); }
+  .tag-insufficient { background: var(--bg-soft); color: var(--ink-soft); }
+
+  .qa-list { display: flex; flex-direction: column; gap: 14px; }
+  .qa-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
+  .qa-question { margin: 0 0 6px; font-weight: 700; font-size: 13.5px; color: var(--ink); }
+  .qa-answer { margin: 0 0 8px; font-size: 13px; }
+
+  .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .swot-quadrant { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
+  .swot-quadrant h3 { margin: 0 0 8px; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .swot-strengths h3 { color: var(--fact-ink); }
+  .swot-weaknesses h3 { color: var(--high-ink); }
+  .swot-opportunities h3 { color: var(--brand); }
+  .swot-threats h3 { color: var(--amber-ink); }
+  .swot-list { margin: 0; padding-left: 18px; font-size: 12.5px; }
+  .swot-list li { margin-bottom: 4px; }
+  .swot-empty { margin: 0; font-size: 12px; color: var(--ink-soft); font-style: italic; }
+
+  .rec-list { display: flex; flex-direction: column; gap: 14px; }
+  .rec-card { border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; page-break-inside: avoid; }
+  .rec-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .rec-index { flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .rec-action { flex: 1; margin: 0; font-size: 14.5px; }
+  .badge { flex-shrink: 0; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; padding: 4px 9px; border-radius: 999px; white-space: nowrap; }
+  .priority-high { background: var(--high-bg); color: var(--high-ink); }
+  .priority-medium { background: var(--medium-bg); color: var(--medium-ink); }
+  .priority-low { background: var(--low-bg); color: var(--low-ink); }
+  .priority-default { background: var(--bg-soft); color: var(--ink-soft); }
+  .rec-body { margin: 0; display: grid; grid-template-columns: 130px 1fr; row-gap: 6px; column-gap: 10px; }
+  .rec-body dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; color: var(--ink-soft); font-weight: 700; }
+  .rec-body dd { margin: 0; font-size: 12.5px; }
+  .dropped-note { margin-top: 10px; font-size: 11.5px; color: var(--ink-soft); font-style: italic; }
+
+  .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--ink-soft); display: flex; justify-content: space-between; }
+
+  @media print {
+    .page { padding: 0; max-width: none; }
+    a { color: inherit; }
+    .section { break-inside: auto; }
+  }
+</style>
+</head>
+<body><nav aria-label="Demo navigation" style="display:flex;gap:1rem;padding:1rem 0"><a href="./">Demo home</a><a href="./sample-report.pdf">Download PDF</a></nav>
+  <div class="page">
+    <header class="masthead">
+      <div class="brand">InsightForge Business Intelligence Report</div>
+      <h1>Appointment scheduling software concept</h1>
+      <p class="meta">Software &middot; Manchester, UK &middot; Generated 27 December 2026 at 1:55 pm</p>
+    </header>
+
+
+
+    <div class="stat-row">
+      <div class="stat-tile"><div class="stat-value">3</div><div class="stat-label">Findings</div></div>
+      <div class="stat-tile"><div class="stat-value">0</div><div class="stat-label">Recommendations</div></div>
+      <div class="stat-tile"><div class="stat-value">3</div><div class="stat-label">Sources Used</div></div>
+      <div class="stat-tile"><div class="stat-value">0</div><div class="stat-label">Sources Rejected</div></div>
+    </div>
+
+    <section class="section" id="exec-summary">
+      <h2>Executive Summary</h2>
+      <div class="exec-summary"><p>See Who to contact for providers whose own pages advertise relevant services and a public enquiry route.</p></div>
+    </section>
+
+
+
+    <section class="section" id="findings">
+      <h2>Findings</h2>
+      <ul class="findings-list">
+
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Fixology publisher excerpts for custom software development and Manchester service coverage: “Bespoke software development for Manchester businesses” / “development company in Manchester with one further afield, the” / “Start your project”. Office location unconfirmed.</p>
+        <p class="finding-meta"><a class="finding-source" href="https://www.fixology.co.uk/software-development/manchester">https://www.fixology.co.uk/software-development/manchester</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">Streamlined Analytics publisher excerpts for custom software development and Manchester service coverage: “Software development in Manchester, close enough to see how you” / “Stockport, in Greater Manchester, and we work across the” / “Full contact details”. Office location unconfirmed.</p>
+        <p class="finding-meta"><a class="finding-source" href="https://streamlinedanalytics.co.uk/software-development-manchester">https://streamlinedanalytics.co.uk/software-development-manchester</a></p>
+
+      </div>
+    </li>
+    <li class="finding-item">
+      <span class="tag tag-fact">Fact</span>
+      <div class="finding-body">
+        <p class="finding-claim">inteckltd.co.uk publisher excerpts for custom software development and Manchester service coverage: “Bespoke software development services in Manchester” / “to work with Manchester businesses face to face whenever” / “contact form”. Office location unconfirmed.</p>
+        <p class="finding-meta"><a class="finding-source" href="https://www.inteckltd.co.uk/software-development-manchester">https://www.inteckltd.co.uk/software-development-manchester</a></p>
+
+      </div>
+    </li>
+      </ul>
+    </section>
+    <section class="section" id="business-playbook">
+    <h2>Industry and entry plan</h2>
+    <p><strong>Build an appointment booking and scheduling application</strong> · Manchester, UK</p>
+    <div><h3>Decision answers</h3><div style="break-inside:avoid"><p><strong>Which competitor prices can inform my offer?</strong> · Evidence gap</p><p>This run did not verify comparable published product prices. Compare one equivalent offer, service level and delivery area before setting a test price. </p></div><div style="break-inside:avoid"><p><strong>Who can help me build, supply or staff it?</strong> · Verified evidence</p><p>Fixology publishes a contact route for custom software development. Streamlined Analytics publishes a contact route for custom software development. inteckltd.co.uk publishes a contact route for custom software development. Use the contact list for the appropriate brief and ask for scope, price and availability. <a href="#source-S1">Source S1</a> · <a href="#source-S2">Source S2</a> · <a href="#source-S3">Source S3</a></p></div><div style="break-inside:avoid"><p><strong>What should I do to reach my first sale?</strong> · Suggested action</p><p>Pick one recurring workflow. Define the input, time to first result, an acceptance test and a path to export or undo work. Run a manual pilot before building optional integrations. Follow the launch roadmap and require a paid, delivered order before scaling up. </p></div><div style="break-inside:avoid"><p><strong>What do we still need to prove?</strong> · Evidence gap</p><p>Validate buying intent with paid orders, confirm vendor quotes and calculate contribution using delivered costs. Verify availability, lead times and customer terms for the exact offer. </p></div></div>
+    <div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Industry and business model</strong> · Partial evidence</p>
+      <ul><li>Map the workflow from acquisition and onboarding through the first useful result, integrations, support and renewal. Compare competing software, spreadsheets, outsourced work and the customer’s current manual process.</li><li>For Manchester, UK, record which part of the chain you will own and which part you will outsource. Compare channels by selling price, fulfilment time, reliability and customer access. Local market size and growth require separate data.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Customers and demand</strong> · Evidence gap</p>
+      <ul><li>Identify the user, economic buyer and person who can block adoption. Ask for a walkthrough of one recent task, its time cost, security constraints and how purchases are approved.</li><li>Track interviews, people who choose the offer at the displayed price, paid orders and repeat orders separately. A small opt-in list can rank early interest. Use actual orders to validate demand.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Competitors and substitutes</strong> · Evidence gap</p>
+      <ul><li>Build a live comparison of direct competitors, substitutes and the status quo. Capture a dated product link, price, service terms and local coverage for each comparable offer.</li><li>The sampled sources show advertised offers or listed locations where cited. Check availability for the exact product, branch pricing, market share and operating volume before drawing a wider market conclusion.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Entry and positioning</strong> · Partial evidence</p>
+      <ul><li>Pick one recurring workflow. Define the input, time to first result, an acceptance test and a path to export or undo work. Run a manual pilot before building optional integrations.</li><li>Choose one channel you can serve personally. Use an offer sheet showing price, terms and delivery promise. Change one element at a time and track which messages generate qualified inquiries and orders.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Materials, software and people</strong> · Partial evidence</p>
+      <ul><li>Start with public package registries, GitHub repositories and official API documentation. Check licences, maintenance, data handling, quotas and migration paths. Give contractors one small paid milestone with explicit acceptance tests and IP terms.</li><li>Recruit through relevant developer communities or referral networks and review a representative work sample. Use issue tracking, source control, backups and error reporting before onboarding customers.</li><li>Use the contact list for named providers and public enquiry routes. Ask for samples, written quotes, minimum orders, references and backup options. Availability and fit require confirmation.</li></ul>
+      <p><a href="#source-S1">Source S1</a> · <a href="#source-S2">Source S2</a> · <a href="#source-S3">Source S3</a></p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Pricing and unit economics</strong> · Partial evidence</p>
+      <ul><li>Cost one real order before choosing a price. Include Hosting, API usage, storage, support time, payment fee, refunds and variable sales or onboarding effort.</li><li>Contribution per order equals net selling price less variable costs. Break-even orders equal fixed costs divided by positive contribution per order, rounded up. Build three cases by changing demand, cost and returns. Use written quotes and actual pilot costs as inputs.</li><li>Keep a cash forecast for deposits, inventory or supplier payments, refunds and when customer payments settle. Pause expansion if the lower-volume or higher-cost case runs out of cash.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Advantages, disadvantages and checks</strong> · Partial evidence</p>
+      <ul><li>A focused launch makes feedback easier to interpret and limits initial commitments. A narrow offer can also limit volume, depend on one vendor or leave a gap in the range. Compare these trade-offs in the pilot.</li><li>Integration changes, customer data exposure, unreliable output and support effort can erode margin. Test common failures, check retention settings and write a recoverable operating procedure.</li><li>Confirm registrations, product or service rules, taxes, claims and customer terms appropriate to the jurisdiction before launch. This report does not determine applicability for a specific SKU or company.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>How to sustain the business</strong> · Partial evidence</p>
+      <ul><li>Give each operating metric an owner. Review enquiries, paid conversion, contribution per order, on-time fulfilment, defects, returns, repeat orders and cash weekly. Retain what improves contribution and buyer experience.</li><li>Write a repeatable order-to-delivery checklist. Qualify a backup supplier, document complaints and exchanges, and set a reorder trigger based on actual sales and lead time. Expand one product or channel at a time after the process is stable.</li></ul>
+
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Sources, methods and open evidence</strong> · Partial evidence</p>
+      <ul><li>Cited product offers and publisher records are dated in Sources. Strategy, scenarios and the roadmap are proposed tests. Budget, demand, profitability, supplier availability and local inventory require case-specific inputs.</li><li>The stages are gates. Advance when the preceding evidence is in place, and repeat a stage when its test fails.</li><li>Public provider search verified 3 custom software development leads for Manchester, UK using publisher service and contact pages.</li></ul>
+      <p><a href="#source-S1">Source S1</a> · <a href="#source-S2">Source S2</a> · <a href="#source-S3">Source S3</a></p>
+    </div>
+  </section>
+  <section class="section" id="provider-contacts"><h2>Who to contact</h2>
+    <p>Public business enquiry channels. Confirm availability, minimums, scope and price before making commitments.</p>
+    <div style="border-top:1px solid #e2e8f0;padding:8px 0;break-inside:avoid">
+      <p><strong>Fixology</strong> · Custom software development · Serves Manchester</p>
+      <p><a href="https://www.fixology.co.uk/software-development/manchester">Publisher enquiry page</a> · <a href="#source-S1">Source S1</a></p>
+      <p>Send one workflow, user group, integrations and acceptance criteria. Ask for a scoped estimate, code ownership, security approach and post-launch support.</p></div><div style="border-top:1px solid #e2e8f0;padding:8px 0;break-inside:avoid">
+      <p><strong>Streamlined Analytics</strong> · Custom software development · Serves Manchester</p>
+      <p><a href="https://streamlinedanalytics.co.uk/software-development-manchester">Publisher enquiry page</a> · <a href="#source-S2">Source S2</a></p>
+      <p>Send one workflow, user group, integrations and acceptance criteria. Ask for a scoped estimate, code ownership, security approach and post-launch support.</p></div><div style="border-top:1px solid #e2e8f0;padding:8px 0;break-inside:avoid">
+      <p><strong>inteckltd.co.uk</strong> · Custom software development · Serves Manchester</p>
+      <p><a href="https://www.inteckltd.co.uk/software-development-manchester">Publisher enquiry page</a> · <a href="#source-S3">Source S3</a></p>
+      <p>Send one workflow, user group, integrations and acceptance criteria. Ask for a scoped estimate, code ownership, security approach and post-launch support.</p></div>
+  </section>
+  <section class="section" id="launch-roadmap"><h2>Roadmap from idea to first sales</h2>
+    <div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 0 · Define the idea</strong></p>
+      <p>Write one page with the buyer, problem, geography, offer and the assumptions that could stop the project.</p><p><strong>Ready to advance when</strong> One buyer group and a testable problem are agreed.</p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 1 · Validate the market</strong></p>
+      <p>Interview potential buyers and compare the alternatives they actually use. Record price, source and reason for choosing each option.</p><p><strong>Ready to advance when</strong> Recent buying behaviour and the reason for choosing your offer can be described from records.</p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 2 · Specify the offer and sourcing</strong></p>
+      <p>Write the test offer, cost ceiling, delivery promise and acceptance checks. Shortlist vendors and people.</p><p><strong>Ready to advance when</strong> Input quotes and a feasible delivery plan support the pilot.</p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 3 · Prototype and cost it</strong></p>
+      <p>Deliver the target workflow with a test account, recorded results and a fallback for failures. Confirm any data and security conditions required by pilot customers.</p><p><strong>Ready to advance when</strong> A real sample or dry run meets the acceptance checks and yields a contribution estimate.</p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 4 · Prepare the pilot</strong></p>
+      <p>Confirm applicable requirements, establish customer terms, and try the entire order, payment, delivery and refund flow.</p><p><strong>Ready to advance when</strong> One order can be accepted, delivered and supported end to end.</p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 5 · Make the first sale</strong></p>
+      <p>Offer a small number of units or slots to the chosen customer group. Collect payment, fulfil and ask why they bought.</p><p><strong>Ready to advance when</strong> At least one paying customer receives the offer on the promised terms and the costs are recorded.</p>
+    </div><div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
+      <p><strong>Stage 6 · Decide whether to repeat</strong></p>
+      <p>Review the first orders, contribution, defects, returns and buyer feedback. Adjust one weak assumption before running another batch.</p><p><strong>Ready to advance when</strong> A repeatable operating checklist, cash plan and improvement target are ready.</p>
+    </div>
+  </section>
+
+    <section class="section" id="swot">
+      <h2>SWOT Analysis</h2>
+      <div class="swot-grid">
+
+          <div class="swot-quadrant swot-strengths">
+            <h3>Strengths</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+          <div class="swot-quadrant swot-weaknesses">
+            <h3>Weaknesses</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+          <div class="swot-quadrant swot-opportunities">
+            <h3>Opportunities</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+          <div class="swot-quadrant swot-threats">
+            <h3>Threats</h3>
+            <p class="swot-empty">None identified from available evidence.</p>
+          </div>
+      </div>
+    </section>
+
+      <section class="section" id="recommendations">
+        <h2>Strategic Recommendations</h2>
+        <div class="empty-note">
+          No recommendations could be produced from verifiable evidence for this run.
+          InsightForge does not generate generic filler recommendations when there is
+          nothing concrete to ground them in.
+        </div>
+
+      </section>
+
+    <section class="section" id="sources">
+    <h2>Research and sources</h2>
+    <p>Source excerpts show what the cited pages say. SWOT and proposed actions are interpretations of the available evidence.</p>
+
+    <ul>
+    <li id="source-S1">
+      <strong>S1</strong>
+      <a href="https://www.fixology.co.uk/software-development/manchester">Verified resource · Fixology services and enquiries</a>
+      <p>Retrieved 27 December 2026 at 1:55 pm</p>
+    </li>
+    <li id="source-S2">
+      <strong>S2</strong>
+      <a href="https://streamlinedanalytics.co.uk/software-development-manchester">Verified resource · Streamlined Analytics services and enquiries</a>
+      <p>Retrieved 27 December 2026 at 1:55 pm</p>
+    </li>
+    <li id="source-S3">
+      <strong>S3</strong>
+      <a href="https://www.inteckltd.co.uk/software-development-manchester">Verified resource · inteckltd.co.uk services and enquiries</a>
+      <p>Retrieved 27 December 2026 at 1:55 pm</p>
+    </li></ul>
+  </section>
+
+    <footer class="footer">
+      <span>InsightForge &mdash; Strategic Business Intelligence, Evidence-Verified</span>
+      <span>Generated 27 December 2026 at 1:55 pm</span>
+    </footer>
+  </div>
+</body>
+</html>
