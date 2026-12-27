@@ -11,7 +11,7 @@ interface Business {
   revision: number;
   profile: { name: string; location: string; objectives: string; industry: string; stage: string; audience: string };
 }
-interface Job { id: string; status: string; failure_code?: string; report?: { report_id: string; version_id: string; export_status: string } }
+interface Job { id: string; status: string; failure_code?: string; report?: { report_id: string; version_id: string; export_status: string; partial?: boolean } }
 interface JobRow extends Job { objective: string; created_at: string }
 interface Reference { sourceUrl: string; title: string; passage: string }
 interface ResearchContract {
@@ -25,6 +25,7 @@ interface ResearchContract {
 interface ReportVersion {
   document: {
     businessName: string; executiveSummary: string;
+    evidenceGaps?: { topic: string; nextStep: string }[];
     findings: { claim: string; sourceId?: string }[];
     customQuestionAnswers: { questionId?: string; question: string; answer: string; sourceId?: string; basis?: string;
       evidence?: { sourceId: string }[]; nextStep?: string }[];
@@ -421,7 +422,7 @@ function JobProgress({ org, id, canWrite, canAddReferences, onUpdate }: {
     return () => { controller.abort(); stream?.close(); clearInterval(timer); };
   }, [path]);
   return <div className="space-y-3 rounded-lg bg-slate-50 p-4">
-    <p role="status" className="capitalize">{job ? statusText(job.status) : 'Loading job…'}</p>
+    <p role="status" className="capitalize">{job?.status === 'complete' && job.report?.partial ? 'Partial report ready' : job ? statusText(job.status) : 'Loading job…'}</p>
     <ErrorNotice text={error} />
     {job?.status === 'awaiting_review' && <p className="text-sm">The draft is waiting for independent review.</p>}
     {job?.failure_code === 'insufficient_evidence'
@@ -484,6 +485,7 @@ export function WorkspaceReportPage() {
       {data.export_status === 'ready' && <a className={action} href={'/api/v1' + path + '/exports/pdf'}>Download PDF</a>}
     </header>
     {document.businessPlaybook && <nav aria-label="Report sections" className="forge-report-nav text-sm text-indigo-800">
+      {!!document.evidenceGaps?.length && <a href="#evidence-gaps">Evidence gaps</a>}
       {!!document.competitorPrices?.length && <a className="underline" href="#competitor-prices">Competitor prices</a>}
       {!!document.businessPlaybook.decisionAnswers?.length && <a className="underline" href="#decision-answers">Decision answers</a>}
       <a className="underline" href="#entry-plan">Industry and entry plan</a>
@@ -498,6 +500,13 @@ export function WorkspaceReportPage() {
         <div><dt className="inline font-bold">{contacts.length}</dt> <dd className="inline">provider contacts</dd></div>
       </dl>
     </section>
+    {!!document.evidenceGaps?.length && <section id="evidence-gaps" className={panel}>
+      <h2>Partial research · Evidence gaps and next steps</h2>
+      <p className="mt-2 text-sm text-slate-700">The verified findings and citations are included below. Use these steps to check the remaining questions.</p>
+      <ul className="forge-report-grid mt-4">{document.evidenceGaps.map(gap => <li key={gap.topic} className="forge-report-card">
+        <h3 className="font-semibold">{gap.topic}</h3><p className="mt-1 text-sm">{gap.nextStep}</p>
+      </li>)}</ul>
+    </section>}
     {!!document.businessPlaybook?.decisionAnswers?.length && <section id="decision-answers" className={panel}>
       <h2 className="text-lg font-semibold">Decision answers</h2>
       <dl className="mt-3 space-y-4">{document.businessPlaybook.decisionAnswers.map(row => <div key={row.question}>

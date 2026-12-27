@@ -8,7 +8,7 @@ const storePath = /\/(?:[^/]*store-locator|[^/]*brand-store|locations?)(?:[/-]|$
 const cataloguePath = /\/(?:collections?|catalogue|catalog|shop)\/|^\/pages\/(?:our-story|about-us)\/?$/i;
 const menuPath = /\/(?:menus?|food-menu)(?:[/.\-]|$)/i;
 const foodTerms = /\b(?:bowls?|salads?|meals?)\b/i;
-const menuAggregators = /(?:^|\.)(?:zomato|swiggy|magicpin|restaurant-guru|tripadvisor|justdial|youtube|instagram|facebook)\.[a-z.]+$/i;
+const aggregators = /(?:^|\.)(?:tradeindia|indiamart|zomato|swiggy|magicpin|restaurant-guru|tripadvisor|justdial|youtube|instagram|facebook)\.[a-z.]+$/i;
 const price = /(?:₹|\bINR\b|\bRs\.?)[ \t]*(\d[\d,]*(?:\.\d{1,2})?)/i;
 const productTerms = /\b(?:vegan|footwear|shoes?|sandals?|flats?|sliders?|sneakers?)\b/i;
 
@@ -16,7 +16,7 @@ function publisherUrl(input: string) {
   try {
     const url = new URL(input);
     if (url.protocol !== 'https:' || url.username || url.password || url.port || !url.hostname.includes('.') ||
-        isIP(url.hostname) || /\.(?:local|internal|localhost|test|invalid|example)$/i.test(url.hostname)) return null;
+        isIP(url.hostname) || aggregators.test(url.hostname) || /\.(?:local|internal|localhost|test|invalid|example)$/i.test(url.hostname)) return null;
     url.hash = '';
     return url;
   } catch { return null; }
@@ -107,14 +107,14 @@ async function collectPublisherEvidence(
     if (!url || selected.has(url.href)) continue;
     const product = productPath.test(url.pathname);
     const store = storePath.test(url.pathname) || url.hostname.startsWith('stores.');
-    const menu = foodRequested && menuPath.test(url.pathname) && !menuAggregators.test(url.hostname);
+    const menu = foodRequested && menuPath.test(url.pathname);
     const catalogue = veganRequested && matchesVeganFootwear(candidate.title) && (url.pathname === '/' || cataloguePath.test(url.pathname));
     if (!product && !store && !catalogue && !menu) continue;
     if (store && storeHosts.has(url.hostname)) continue;
     const host = url.hostname.replace(/^www\./, '');
     if (product && (products >= 3 || productHosts.has(host) || /\.(?:oembed|json)$/i.test(url.pathname))) continue;
     if (product && /\b(?:vegan|footwear|shoes?|sandals?)\b/i.test(queries.join(' ')) && !productTerms.test(candidate.title)) continue;
-    if (foodRequested && (menuAggregators.test(url.hostname) || (product && !foodTerms.test(candidate.title)))) continue;
+    if (foodRequested && product && !foodTerms.test(candidate.title)) continue;
     if (veganRequested && menu) continue;
     if (menu && menuHosts.has(host)) continue;
     selected.set(url.href, { title: candidate.title, kind: product ? 'product' : store ? 'store' : menu ? 'menu' : 'catalogue' });

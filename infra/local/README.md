@@ -24,4 +24,6 @@ Decision answers and contact leads are part of that default format. The worker u
 
 Independent review audits the factual observations, answers, provider claims and cited comparisons. When the reviewer flags a specific source or question, the worker can rebuild the draft once using the retained evidence and preserve unsupported questions as explicit gaps. The rebuilt draft must pass independent review before publication. If PDF generation or storage fails after publication, the reviewed web report remains available.
 
+When a run has verified findings and open questions, the job shows **Partial report ready** after independent review. The web report and PDF include **Evidence gaps and next steps**, with practical checks for missing prices, demand or unanswered questions. A run with zero usable evidence still stops before publication.
+
 The demo uses disposable containers and a synthetic local issuer. Stop it with Ctrl-C. The runner removes its own demo data and leaves other Docker projects and the original prototype alone.

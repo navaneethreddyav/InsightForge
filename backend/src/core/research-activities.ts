@@ -71,13 +71,14 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
   const staffingRequested = /\b(?:staffing|manpower|recruitment|hire|hiring)\b/i.test([
     brief.profile.industry, brief.profile.objectives, brief.input.objective, ...brief.input.questions, ...(brief.input.scope.publicSearchQueries ?? []),
   ].join(' '));
-  const providerSources = collected.evidence.every(source => source.title.startsWith('Verified resource · ')) ? collected.evidence.filter(source =>
-    source.contact && (staffingRequested || !/staffing|recruitment/i.test(source.contact.role))).map(source => source.sourceId) : [];
-  const findings = [...new Set([...publisherSources, ...analysis.selection.findings, ...providerSources])].slice(0, 6).flatMap(id => {
+  const providerSources = collected.evidence.filter(source =>
+    source.contact && (staffingRequested || !/staffing|recruitment/i.test(source.contact.role))).map(source => source.sourceId);
+  const officialSources = collected.evidence.filter(source => source.title.startsWith('World Bank World Development Indicators · ')).map(source => source.sourceId);
+  const findings = [...new Set([...publisherSources, ...officialSources, ...analysis.selection.findings, ...providerSources])].flatMap(id => {
     const source = byId.get(id);
     return source && (!source.title.startsWith('Verified resource · ') || providerSources.includes(id))
       ? [{ claim: source.passage, sourceId: id, sourceUrl: source.sourceUrl, tag: 'FACT' as const }] : [];
-  });
+  }).slice(0, 6);
   const answers = new Map<string, string | null>();
   for (const { questionId, sourceId } of analysis.selection.answers) {
     answers.set(questionId, answers.has(questionId) ? null : sourceId);
@@ -85,7 +86,8 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
   const customQuestionAnswers: ReportJson['customQuestionAnswers'] = brief.input.questions.map((question, index) => {
     const questionId = `Q${index + 1}`;
     if (heldQuestions.has(questionId)) return { questionId, question, basis: 'INSUFFICIENT_EVIDENCE',
-      answer: 'The available evidence did not support a verified answer in independent review.' };
+      answer: 'The available evidence did not support a verified answer in independent review.',
+      nextStep: 'Collect a new dated source that directly answers this question for the requested location.' };
     const researched = researchAnswer(question, questionId, collected.evidence);
     if (researched) return researched;
     const id = answers.get(questionId);
@@ -112,9 +114,11 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
         : attempted
         ? `Checked World Development Indicators for India (${attempted}). No validated source in the required scope directly answered this question.`
         : 'No approved evidence source matched this question’s subject and geography.',
-      ...(staffingRequested && /\b(?:price|prices|pricing|fees?|rates?|costs?)\b/i.test(question) && {
-        nextStep: 'Request itemised quotes for the same roles, headcount, worksite and shift pattern. Compare payroll, staffing fees and replacement terms separately.',
-      }),
+      nextStep: staffingRequested && /\b(?:price|prices|pricing|fees?|rates?|costs?)\b/i.test(question)
+        ? 'Request itemised quotes for the same roles, headcount, worksite and shift pattern. Compare payroll, staffing fees and replacement terms separately.'
+        : /\b(?:demand|opinion|work|buyers?|customers?)\b/i.test(question)
+        ? 'Interview buyers in the target market and measure how many commit to a paid pilot at a stated price.'
+        : 'Find a dated source that directly answers this question for the target market, or collect evidence during a pilot.',
     };
   });
   const used = new Set([...findings, ...customQuestionAnswers].map(item => item.sourceId).filter(Boolean));
@@ -151,11 +155,25 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
   for (const section of businessPlaybook?.sections ?? []) {
     for (const id of section.sourceIds) used.add(id);
   }
+  const evidenceGaps: NonNullable<ReportJson['evidenceGaps']> = [];
+  if (businessPlaybook) {
+    if (!competitorPrices.length) evidenceGaps.push({ topic: 'Comparable competitor prices',
+      nextStep: 'Collect two dated, like-for-like prices or written quotes. Match the offer, terms and service area before setting a test price.' });
+    if (!businessPlaybook.contactSourceIds?.length) evidenceGaps.push({ topic: 'Provider contacts',
+      nextStep: 'Shortlist two providers for the critical input. Verify their published services and service area, then ask each for a written quote.' });
+    evidenceGaps.push({ topic: 'Local purchase demand',
+      nextStep: 'Offer a small paid pilot to the target customer group and record orders and reasons for buying or declining.' });
+    for (const answer of customQuestionAnswers) {
+      if (answer.basis === 'INSUFFICIENT_EVIDENCE' && answer.nextStep) {
+        evidenceGaps.push({ topic: `Unanswered question · ${answer.question}`, nextStep: answer.nextStep });
+      }
+    }
+  }
   return {
     businessName: profile.name, industry: profile.industry, location: brief.input.scope.geography, generatedAt: new Date().toISOString(),
     executiveSummary: competitorPrices.length
       ? `Verified ${competitorPrices.length} published online product ${competitorPrices.length === 1 ? 'price' : 'prices'}. ${localPrices.length} ${localPrices.length === 1 ? 'has' : 'have'} a matching retailer store listing in ${brief.input.scope.geography}. ${competitorPrices.map(row => `${row.brand} lists ${row.product} at ${row.from ? 'from ' : ''}₹${row.amount.toLocaleString('en-IN')}`).join('. ')}. Branch stock, branch prices and customer demand remain unverified.`
-      : (providerSources.length
+      : (!publisherSources.length && providerSources.length
         ? 'See Who to contact for providers whose own pages advertise relevant services and a public enquiry route.'
         : collected.verificationOutcome === 'verified'
         ? 'Web results were checked against publisher pages. Online product listings are market comparisons. Local availability requires a separately verified location, and customer demand remains unmeasured.'
@@ -167,6 +185,7 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
     evidenceSources: collected.evidence.filter(source => used.has(source.sourceId)), evidenceSourceCount: used.size,
     ...(competitorPrices.length ? { competitorPrices } : {}),
     ...(businessPlaybook && { businessPlaybook }),
+    ...(evidenceGaps.length && { evidenceGaps }),
     rejectedSourceCount: 0, droppedRecommendationsCount: 0, recommendations,
     swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
   };

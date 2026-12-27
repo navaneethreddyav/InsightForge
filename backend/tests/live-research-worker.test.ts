@@ -88,6 +88,8 @@ async function exerciseWorker(exportFixture: boolean) {
         assert.equal(reviewCalls, 2);
         assert.equal(version.document.customQuestionAnswers[0].basis, 'INSUFFICIENT_EVIDENCE');
         assert.equal(version.document.findings[0].sourceId, 'S1');
+        assert.ok(version.document.evidenceGaps.some((gap: { topic: string; nextStep: string }) =>
+          gap.topic.startsWith('Unanswered question') && gap.nextStep.includes('dated source')));
         assert.match(version.document.evidenceSources[0].sourceUrl, /^https:\/\/api\.worldbank\.org\//);
         const body = await artifacts!.read(org, version.id, version.pdf_digest);
         const pdf = Buffer.from(await body!.transformToByteArray());

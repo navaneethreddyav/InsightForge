@@ -528,6 +528,7 @@ export function renderReportHtml(report: ReportJson): string {
 
     <nav class="report-index" aria-label="Report sections">
       <a href="#exec-summary">Summary</a>
+      ${report.evidenceGaps?.length ? '<a href="#evidence-gaps">Evidence gaps</a>' : ''}
       ${report.competitorPrices?.length ? '<a href="#competitor-prices">Competitor prices</a>' : ''}
       ${report.businessPlaybook ? '<a href="#business-playbook">Entry plan</a><a href="#launch-roadmap">Roadmap</a>' : ''}
       ${contactCount ? '<a href="#provider-contacts">Who to contact</a>' : ''}
@@ -547,6 +548,12 @@ export function renderReportHtml(report: ReportJson): string {
       <h2>Executive Summary</h2>
       <div class="exec-summary"><p>${esc(report.executiveSummary)}</p></div>
     </section>
+
+    ${report.evidenceGaps?.length ? `<section class="section" id="evidence-gaps">
+      <h2>Partial research · Evidence gaps and next steps</h2>
+      <p>The verified findings and citations are included below. Use these steps to check the remaining questions.</p>
+      ${report.evidenceGaps.map(gap => `<div class="report-card"><h3>${esc(gap.topic)}</h3><p>${esc(gap.nextStep)}</p></div>`).join('')}
+    </section>` : ''}
 
     ${renderCompetitorPrices(report.competitorPrices)}
     ${renderFindingsSection(report.findings)}

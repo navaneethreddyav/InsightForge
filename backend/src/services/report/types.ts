@@ -133,6 +133,7 @@ export interface ReportJson {
   evidenceSources?: ReportEvidenceSource[];
   competitorPrices?: CompetitorPrice[];
   businessPlaybook?: BusinessPlaybook;
+  evidenceGaps?: { topic: string; nextStep: string }[];
   rejectedSourceCount: number;
   droppedRecommendationsCount: number;
   customQuestionAnswers: CustomQuestionAnswer[];
@@ -307,6 +308,11 @@ export function validateReportJson(input: unknown): ReportJsonValidation {
     !Number.isFinite(row.amount) || row.amount <= 0 || typeof row.from !== 'boolean' ||
     typeof row.productSourceId !== 'string' || (row.storeSourceId !== undefined && typeof row.storeSourceId !== 'string')))) {
     errors.competitorPrices = 'Price rows require verified evidence and a positive amount.';
+  }
+  if (r.evidenceGaps !== undefined && (!Array.isArray(r.evidenceGaps) || !r.evidenceGaps.length || r.evidenceGaps.length > 15 ||
+      r.evidenceGaps.some(gap => !gap || typeof gap.topic !== 'string' || !gap.topic.trim() || gap.topic.length > 350 ||
+        typeof gap.nextStep !== 'string' || !gap.nextStep.trim() || gap.nextStep.length > 600))) {
+    errors.evidenceGaps = 'Each evidence gap requires a topic and a concrete next step.';
   }
   if (r.businessPlaybook !== undefined) {
     const plan = r.businessPlaybook as BusinessPlaybook | null;

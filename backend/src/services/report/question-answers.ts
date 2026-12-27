@@ -1,6 +1,7 @@
 import type { CustomQuestionAnswer, ReportEvidenceSource } from './types.js';
 
 const unobserved = /\b(?:willing(?:ness)?|demand|taste|interest|retention|sales volume|conversion|preferences?|market share|in stock|will .* buy|how many .* sell|should .* charge)\b/i;
+const pricing = /\b(?:prices?|pricing|priced|costs?|fees?|how much)\b/i;
 
 export function researchAnswer(question: string, questionId: string, sources: ReportEvidenceSource[]): CustomQuestionAnswer | undefined {
   if (unobserved.test(question)) {
@@ -12,7 +13,7 @@ export function researchAnswer(question: string, questionId: string, sources: Re
         : 'State the offer and price to target buyers, record paid orders or repeat purchases as appropriate, and compare the result with the proposed target.' };
   }
   const contactQuestion = /\b(?:contact|hire|staffing|manpower|manufactur(?:ers?|ing)|prototypes?|prototyping|suppliers?)\b|\bwho\b.*\b(?:build|develop)\b/i.test(question);
-  if (contactQuestion) {
+  if (contactQuestion && !pricing.test(question)) {
     const role = /software|developer|website|app\b/i.test(question) ? /software/i
       : /staffing|hire|manpower|recruit/i.test(question) ? /staffing|recruitment/i
       : /manufactur|supplier/i.test(question) ? /manufacturing|OEM/i
@@ -25,10 +26,11 @@ export function researchAnswer(question: string, questionId: string, sources: Re
       evidence: matching.map(source => ({ sourceId: source.sourceId, passage: source.passage })),
       nextStep: matching[0].contact!.ask };
   }
-  if (!/\b(?:price|prices|pricing|priced|costs?|much)\b/i.test(question) || !/\b(?:online|advertis(?:e|ed)|listed|publish(?:ed|es)|competitors?|retailers?)\b/i.test(question)) return;
-  if (/\b(?:branch prices?|in-store price|wholesale|shipping|delivery price|landed cost)\b/i.test(question)) return {
-    question, questionId, basis: 'INSUFFICIENT_EVIDENCE', answer: 'The verified online offer does not establish this price or cost component.',
-    nextStep: 'Request a dated quote for the exact branch, quantities, delivery terms and fees.' };
+  if (!pricing.test(question)) return;
+  if (/\b(?:average|all-in|branch prices?|in-store price|wholesale|shipping|delivery price|landed cost)\b/i.test(question)) return {
+    question, questionId, basis: 'INSUFFICIENT_EVIDENCE', answer: 'The available sources do not establish the requested price or cost measure.',
+    nextStep: 'Request itemised, dated quotes for the same specifications, quantities and delivery terms. Compare all fees before estimating a typical cost.' };
+  if (!/\b(?:online|advertis(?:e|ed)|listed|publish(?:ed|es)|competitors?|retailers?)\b/i.test(question)) return;
   const products = sources.filter(source => source.market?.kind === 'product');
   const mentioned = products.filter(source => source.market?.kind === 'product' &&
     (question.toLowerCase().includes(source.market.brand.toLowerCase()) || question.toLowerCase().includes(source.market.product.toLowerCase())));

@@ -44,6 +44,7 @@ test('converts bounded publisher text into evidence and ignores snippets, redire
   };
   const evidence = await collectPublisherEvidence([
     candidate('https://127.0.0.1/products/vegan', 'Vegan Sandal'),
+    candidate('https://www.tradeindia.com/products/vegan-sandal.html', 'Vegan Sandal supplier listing'),
     candidate('https://footwear.example.com/blog/vegan', 'Search excerpt claiming high sales'),
     candidate(product, 'Vegan Leather Sandal – Publisher'),
     candidate(location, 'Publisher Store Locator'),

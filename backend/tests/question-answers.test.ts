@@ -32,3 +32,12 @@ test('synthesizes quoted online prices and keeps demand as an explicit evidence 
   assert.equal(demand.basis, 'INSUFFICIENT_EVIDENCE');
   assert.match(demand.nextStep!, /paid orders/);
 });
+
+test('a prototyping contact leaves an all-in cost question open and suggests like-for-like quotes', () => {
+  const prototypeContact = { ...base('S6'), contact: { organisation: 'Prototype Workshop', role: 'Hardware prototyping',
+    location: 'Hyderabad', channel: 'Workshop enquiries', ask: 'Share drawings and tolerances.' } };
+  const answer = researchAnswer('What is the average all-in cost of a prototype in Hyderabad?', 'Q1', [prototypeContact]);
+  assert.equal(answer?.basis, 'INSUFFICIENT_EVIDENCE');
+  assert.match(answer?.nextStep ?? '', /dated quotes.*same specifications/);
+  assert.equal(answer?.evidence, undefined);
+});
