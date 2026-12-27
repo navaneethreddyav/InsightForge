@@ -39,10 +39,10 @@ interface ReportVersion {
   export_status: string;
 }
 
-const action = 'rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:opacity-50';
-const secondary = 'rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold hover:border-indigo-700 disabled:opacity-50';
-const panel = 'rounded-xl border border-slate-200 bg-white p-5 shadow-sm';
-const field = 'mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-200';
+const action = 'forge-button';
+const secondary = 'forge-secondary';
+const panel = 'forge-panel';
+const field = 'forge-field';
 
 function message(error: unknown) { return error instanceof Error ? error.message : 'Something went wrong.'; }
 function ErrorNotice({ text }: { text: string }) {
@@ -100,13 +100,16 @@ export function WorkspacePage() {
   }
 
   return <div className="space-y-6">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-3xl font-semibold tracking-tight">Research workspace</h1>
-      {account && <div className="flex items-center gap-3 text-sm"><span>{account.email}</span><button className={secondary} onClick={() => void logout()}>Sign out</button></div>}
-    </div>
+    <header className="forge-hero flex flex-wrap items-end justify-between gap-5">
+      <div>
+        <h1>Research workspace</h1>
+        <p className="mt-3 max-w-xl text-sm text-emerald-50/90 sm:text-base">Turn a business question into a sourced report with provider contacts and a launch roadmap.</p>
+      </div>
+      {account && <button className={secondary} onClick={() => void logout()}>Sign out</button>}
+      {account === null && <a className={action} href="/api/v1/auth/login">Sign in</a>}
+    </header>
     <ErrorNotice text={error} />
     {account === undefined && <p role="status">Loading workspace…</p>}
-    {account === null && <a className={action} href="/api/v1/auth/login">Sign in</a>}
     {account && <>
       <div className={panel + ' flex flex-wrap items-end gap-4'}>
         {workspaces.length > 0 && <label className="min-w-60 flex-1 text-sm">Workspace
@@ -219,18 +222,8 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   if (!ready) return <><ErrorNotice text={error} />{!error && <p role="status">Loading businesses and jobs…</p>}</>;
   return <div className="space-y-6">
     <ErrorNotice text={error} />
-    {canWrite && <div className="grid gap-4 md:grid-cols-2">
-      <form className={panel + ' space-y-3'} onSubmit={event => void createBusiness(event)}>
-        <h2 className="text-lg font-semibold">Business profile</h2>
-        <div className="grid grid-cols-2 gap-3">
-          {([['name','Business name',160],['industry','Industry',160],['location','Location',160],['stage','Stage',160],['audience','Audience',1000],['objectives','Business objectives',1500]] as const)
-            .map(([name, label, max]) => <label className="text-sm" key={name}>{label}<input className={field} name={name} required maxLength={max} /></label>)}
-        </div>
-        <button className={secondary} disabled={savingProfile || starting}>{savingProfile ? 'Saving business…' : 'Save business'}</button>
-        <ErrorNotice text={profileError} />
-        {savedProfile && <p role="status" className="text-sm text-slate-700">Saved {savedProfile}. It is available under New research.</p>}
-      </form>
-      <form className={panel + ' space-y-3'} onSubmit={event => void startResearch(event)} onChange={() => setResearchError('')} onInvalid={event => {
+    {canWrite && <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <form className={panel + ' forge-research space-y-4'} onSubmit={event => void startResearch(event)} onChange={() => setResearchError('')} onInvalid={event => {
         const invalid = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
         if (event.currentTarget.querySelector('input:invalid, select:invalid, textarea:invalid') !== invalid) return;
         const label = invalid.labels?.[0]?.textContent?.trim();
@@ -303,13 +296,23 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
         <ErrorNotice text={researchError} />
         {started && <p role="status" className="text-sm text-slate-700">Research started. <a className="text-indigo-800 underline" href="#research-jobs">View research jobs</a></p>}
       </form>
+      <form className={panel + ' forge-aside space-y-3'} onSubmit={event => void createBusiness(event)}>
+        <h2 className="text-lg font-semibold">Business profile</h2>
+        <div className="grid grid-cols-2 gap-3">
+          {([['name','Business name',160],['industry','Industry',160],['location','Location',160],['stage','Stage',160],['audience','Audience',1000],['objectives','Business objectives',1500]] as const)
+            .map(([name, label, max]) => <label className="text-sm" key={name}>{label}<input className={field} name={name} required maxLength={max} /></label>)}
+        </div>
+        <button className={secondary} disabled={savingProfile || starting}>{savingProfile ? 'Saving business…' : 'Save business'}</button>
+        <ErrorNotice text={profileError} />
+        {savedProfile && <p role="status" className="text-sm text-slate-700">Saved {savedProfile}. It is available under New research.</p>}
+      </form>
     </div>}
     <section id="research-jobs" className={panel + ' space-y-3'}>
       <h2 className="text-lg font-semibold">Research jobs</h2>
       {jobs.length === 0 && <p className="text-sm text-slate-600">No research jobs yet.</p>}
       {jobs.length > 0 && <ul className="divide-y divide-slate-100">{jobs.map(job => <li className="flex items-center justify-between gap-4 py-2" key={job.id}>
         <button type="button" className="text-left text-sm font-medium text-indigo-800 underline" onClick={() => setJobId(job.id)}>{job.objective}</button>
-        <span className="shrink-0 text-sm capitalize text-slate-600">{statusText(job.status)}</span>
+        <span className="forge-status shrink-0 capitalize" data-status={job.status}>{statusText(job.status)}</span>
       </li>)}</ul>}
       {jobId && <JobProgress key={jobId} org={org} id={jobId} canWrite={canWrite} canAddReferences={canAddReferences} onUpdate={status => {
         setJobs(current => current.map(job => job.id === jobId && job.status !== status ? { ...job, status } : job));
@@ -396,20 +399,23 @@ export function WorkspaceReportPage() {
       .catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
     return () => controller.abort();
   }, [path]);
-  const sourceLink = (id?: string) => id && <a className="ml-2 text-indigo-800 underline" href={`#source-${id}`}>Source {id}</a>;
+  const sourceLink = (id?: string) => id && <a className="forge-citation" href={`#source-${id}`}>Source {id}</a>;
   if (!data) return <><ErrorNotice text={error} />{!error && <p role="status">Loading report…</p>}</>;
   const document = data.document;
   const contacts = (document.businessPlaybook?.contactSourceIds ?? []).flatMap(id => {
     const source = document.evidenceSources?.find(item => item.sourceId === id);
     return source?.contact ? [{ ...source.contact, url: source.sourceUrl, id }] : [];
   });
-  return <article className="space-y-5">
-    <div className="flex flex-wrap justify-between gap-4">
-      <div><Link to="/w" className="text-sm text-indigo-800 underline">Workspace</Link><h1 className="mt-2 text-3xl font-semibold">{document.businessName}</h1></div>
-      {data.export_status === 'ready' && <a className={action + ' self-end'} href={'/api/v1' + path + '/exports/pdf'}>Download PDF</a>}
-    </div>
-    <section className={panel}><h2 className="text-lg font-semibold">Executive summary</h2><p className="mt-2">{document.executiveSummary}</p></section>
-    {document.businessPlaybook && <nav aria-label="Report sections" className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-indigo-800">
+  return <article className="forge-report space-y-5">
+    <header className="forge-hero flex flex-wrap items-end justify-between gap-5">
+      <div className="min-w-0">
+        <Link to="/w" className="text-sm text-emerald-50 underline">Back to workspace</Link>
+        <h1 className="mt-3">{document.businessName}</h1>
+        {document.businessPlaybook && <p className="mt-2 text-emerald-50/90">{document.businessPlaybook.geography}</p>}
+      </div>
+      {data.export_status === 'ready' && <a className={action} href={'/api/v1' + path + '/exports/pdf'}>Download PDF</a>}
+    </header>
+    {document.businessPlaybook && <nav aria-label="Report sections" className="forge-report-nav text-sm text-indigo-800">
       {!!document.competitorPrices?.length && <a className="underline" href="#competitor-prices">Competitor prices</a>}
       {!!document.businessPlaybook.decisionAnswers?.length && <a className="underline" href="#decision-answers">Decision answers</a>}
       <a className="underline" href="#entry-plan">Industry and entry plan</a>
@@ -417,6 +423,13 @@ export function WorkspaceReportPage() {
       <a className="underline" href="#launch-roadmap">Launch roadmap</a>
       <a className="underline" href="#report-sources">Sources</a>
     </nav>}
+    <section className={panel}>
+      <h2>Executive summary</h2><p className="mt-2">{document.executiveSummary}</p>
+      <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-700">
+        <div><dt className="inline font-bold">{document.evidenceSources?.length ?? 0}</dt> <dd className="inline">cited sources</dd></div>
+        <div><dt className="inline font-bold">{contacts.length}</dt> <dd className="inline">provider contacts</dd></div>
+      </dl>
+    </section>
     {!!document.businessPlaybook?.decisionAnswers?.length && <section id="decision-answers" className={panel}>
       <h2 className="text-lg font-semibold">Decision answers</h2>
       <dl className="mt-3 space-y-4">{document.businessPlaybook.decisionAnswers.map(row => <div key={row.question}>
@@ -447,7 +460,7 @@ export function WorkspaceReportPage() {
         <p className="mt-1 text-sm text-slate-600">{document.businessPlaybook.topic} · {document.businessPlaybook.geography}</p>
         <div className="mt-3 divide-y divide-slate-200">{document.businessPlaybook.sections.map(item => <div id={`plan-${item.id}`} className="py-3" key={item.id}>
           <h3 className="font-semibold">{item.title}</h3>
-          <p className="text-xs text-slate-600">{{ complete: 'Covered', partial: 'Partial evidence', insufficient: 'Evidence gap', not_applicable: 'Not applicable' }[item.status]}</p>
+          <p className="forge-status mt-1" data-status={item.status}>{{ complete: 'Covered', partial: 'Partial evidence', insufficient: 'Evidence gap', not_applicable: 'Not applicable' }[item.status]}</p>
           <ul className="my-2 list-inside list-disc space-y-1 text-sm">{item.points.map(point => <li key={point}>{point}</li>)}</ul>
           {item.sourceIds.map(id => <span key={id}>{sourceLink(id)}</span>)}
         </div>)}</div>
@@ -455,7 +468,7 @@ export function WorkspaceReportPage() {
       {!!contacts.length && <section id="provider-contacts" className={panel}>
         <h2 className="text-lg font-semibold">Who to contact</h2>
         <p className="mt-1 text-sm text-slate-600">Public business enquiry channels. Check availability, fees and scope for your project.</p>
-        <ul className="mt-2 divide-y divide-slate-200">{contacts.map(contact => <li key={contact.id} className="py-3 text-sm">
+        <ul className="forge-report-grid mt-4">{contacts.map(contact => <li key={contact.id} className="forge-report-card text-sm">
           <p><strong>{contact.organisation}</strong> · {contact.role} · {contact.location}</p>
           <p className="mt-1"><a className="text-indigo-800 underline" href={contact.url} target="_blank" rel="noreferrer">{contact.channel}</a>
             {contact.email && <> · <a className="text-indigo-800 underline" href={`mailto:${contact.email}`}>{contact.email}</a></>}{sourceLink(contact.id)}</p>
@@ -464,7 +477,7 @@ export function WorkspaceReportPage() {
       </section>}
       <section id="launch-roadmap" className={panel}>
         <h2 className="text-lg font-semibold">Roadmap from idea to first sales</h2>
-        <ol className="mt-3 divide-y divide-slate-200">{document.businessPlaybook.roadmap.map(step => <li className="py-3" key={step.stage}>
+        <ol className="forge-roadmap mt-4">{document.businessPlaybook.roadmap.map(step => <li key={step.stage}>
           <h3 className="font-semibold">Stage {step.stage} · {step.title}</h3>
           <p className="mt-1 text-sm">{step.work}</p>
           <p className="mt-1 text-sm text-slate-700"><strong>Ready to advance when</strong> {step.gate}</p>

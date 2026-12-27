@@ -223,26 +223,26 @@ function renderBusinessPlaybook(plan: ReportJson['businessPlaybook'], sources: R
   return `<section class="section" id="business-playbook">
     <h2>Industry and entry plan</h2>
     <p><strong>${esc(plan.topic)}</strong> · ${esc(plan.geography)}</p>
-    ${plan.decisionAnswers?.length ? `<div><h3>Decision answers</h3>${plan.decisionAnswers.map(row =>
-      `<div style="break-inside:avoid"><p><strong>${esc(row.question)}</strong> · ${esc(row.basis)}</p><p>${esc(row.answer)} ${citations(row.sourceIds)}</p></div>`).join('')}</div>` : ''}
-    ${plan.sections.map(item => `<div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
-      <p><strong>${esc(item.title)}</strong> · ${esc(state[item.status])}</p>
+    ${plan.decisionAnswers?.length ? `<div class="decisions" id="decision-answers"><h3>Decision answers</h3>${plan.decisionAnswers.map(row =>
+      `<div class="report-card"><h4>${esc(row.question)}</h4><p><span class="status-label">${esc(row.basis)}</span></p><p>${esc(row.answer)} ${citations(row.sourceIds)}</p></div>`).join('')}</div>` : ''}
+    ${plan.sections.map(item => `<div class="plan-section">
+      <h3>${esc(item.title)}</h3><p><span class="status-label${item.status === 'insufficient' ? ' gap-label' : ''}">${esc(state[item.status])}</span></p>
       <ul>${item.points.map(point => `<li>${esc(point)}</li>`).join('')}</ul>
       ${item.sourceIds.length ? `<p>${citations(item.sourceIds)}</p>` : ''}
     </div>`).join('')}
   </section>
   ${contacts.length ? `<section class="section" id="provider-contacts"><h2>Who to contact</h2>
     <p>Public business enquiry channels. Confirm availability, minimums, scope and price before making commitments.</p>
-    ${contacts.map(contact => `<div style="border-top:1px solid #e2e8f0;padding:8px 0;break-inside:avoid">
-      <p><strong>${esc(contact.organisation)}</strong> · ${esc(contact.role)} · ${esc(contact.location)}</p>
-      <p><a href="${escAttr(contact.url)}">${esc(contact.channel)}</a>${contact.email ? ` · <a href="mailto:${escAttr(contact.email)}">${esc(contact.email)}</a>` : ''} · ${citations([contact.id])}</p>
+    ${contacts.map(contact => `<div class="report-card contact-card">
+      <h3>${esc(contact.organisation)}</h3><p>${esc(contact.role)} · ${esc(contact.location)}</p>
+      <p>${isSafeLinkUrl(contact.url) ? `<a href="${escAttr(contact.url)}">${esc(contact.channel)}</a>` : esc(contact.channel)}${contact.email ? ` · <a href="mailto:${escAttr(contact.email)}">${esc(contact.email)}</a>` : ''} · ${citations([contact.id])}</p>
       <p>${esc(contact.ask)}</p></div>`).join('')}
   </section>` : ''}
   <section class="section" id="launch-roadmap"><h2>Roadmap from idea to first sales</h2>
-    ${plan.roadmap.map(step => `<div style="padding:8px 0;border-top:1px solid #e2e8f0;break-inside:avoid">
-      <p><strong>Stage ${esc(step.stage)} · ${esc(step.title)}</strong></p>
-      <p>${esc(step.work)}</p><p><strong>Ready to advance when</strong> ${esc(step.gate)}</p>
-    </div>`).join('')}
+    <ol class="roadmap">${plan.roadmap.map(step => `<li>
+      <h3><span class="stage">Stage ${esc(step.stage)}</span> ${esc(step.title)}</h3>
+      <p>${esc(step.work)}</p><p class="milestone"><strong>Ready to advance when</strong> ${esc(step.gate)}</p>
+    </li>`).join('')}</ol>
   </section>`;
 }
 
@@ -290,13 +290,13 @@ function renderStatTile(value: number, label: string): string {
 
 const STYLES = `
   :root {
-    --ink: #1a1f2b;
-    --ink-soft: #4a5164;
-    --border: #e2e5ec;
+    --ink: #19332b;
+    --ink-soft: #435b50;
+    --border: #d8e2d8;
     --bg: #ffffff;
-    --bg-soft: #f7f8fb;
-    --brand: #1f4fd8;
-    --brand-soft: #eaf0ff;
+    --bg-soft: #f3f6ef;
+    --brand: #1f6549;
+    --brand-soft: #e7f0e5;
     --amber-bg: #fff6e5;
     --amber-border: #f2c675;
     --amber-ink: #7a4b00;
@@ -322,11 +322,29 @@ const STYLES = `
     font-size: 14px;
     line-height: 1.55;
   }
-  .page { max-width: 760px; margin: 0 auto; padding: 40px 36px 56px; }
-  .masthead { border-bottom: 3px solid var(--brand); padding-bottom: 18px; margin-bottom: 24px; }
-  .masthead .brand { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--brand); font-weight: 700; margin-bottom: 10px; }
-  .masthead h1 { font-size: 28px; margin: 0 0 6px; color: var(--ink); }
-  .masthead .meta { color: var(--ink-soft); font-size: 13px; margin: 0; }
+  .page { max-width: 840px; margin: 0 auto; padding: 34px clamp(18px, 5vw, 48px) 52px; overflow-wrap: anywhere; }
+  .masthead { background: #13382e; color: #fffdf3; border-radius: 12px; border-top: 5px solid #d89259; padding: 28px 24px; margin-bottom: 18px; break-inside: avoid; }
+  .masthead .brand { font-size: 11px; letter-spacing: 0.11em; color: #ffd1a2; font-weight: 700; margin-bottom: 9px; }
+  .masthead h1 { font: 700 36px/1.1 Georgia, serif; letter-spacing: -.025em; margin: 0 0 10px; }
+  .masthead .meta { color: #deebe0; font-size: 12px; margin: 0; }
+  .report-index { display: flex; flex-wrap: wrap; gap: 5px 14px; margin: 0 0 20px; font-size: 12px; break-inside: avoid; }
+  .page a { color: var(--brand); text-underline-offset: 2px; }
+  [id]:target { outline: 2px solid #b36830; outline-offset: 5px; }
+  .report-card { break-inside: avoid; border: 1px solid var(--border); background: var(--bg-soft); border-radius: 8px; padding: 12px 14px; margin: 0 0 10px; }
+  .report-card h3, .report-card h4, .plan-section h3, .roadmap h3 { font-size: 14px; margin: 0 0 4px; }
+  .report-card p, .plan-section p, .roadmap p { margin: 5px 0; }
+  .plan-section { border-top: 1px solid var(--border); padding: 10px 0 6px; break-inside: avoid; }
+  .plan-section ul { margin: 6px 0; padding-left: 19px; }
+  .plan-section li { margin-bottom: 4px; }
+  .status-label, .stage { display: inline-block; background: #e3eee2; color: #245740; border-radius: 4px; font-size: 10px; font-weight: 700; padding: 2px 6px; }
+  .gap-label { color: #824111; background: #faebd9; }
+  .contact-card { border-left: 3px solid var(--brand); }
+  .roadmap, .source-list { list-style: none; padding: 0; }
+  .roadmap li { border-left: 2px solid #b9d2bf; padding: 2px 0 12px 14px; break-inside: avoid; }
+  .roadmap .stage { margin-right: 4px; }
+  .milestone { color: var(--ink-soft); }
+  .source-list > li { padding: 9px 0; border-top: 1px solid var(--border); break-inside: avoid; }
+  .source-list p { font-size: 11px; color: var(--ink-soft); margin: 2px 0 0; }
 
   .notice-banner {
     background: var(--amber-bg);
@@ -342,15 +360,14 @@ const STYLES = `
   .research-diagnostics { margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--amber-border); font-size: 12px; line-height: 1.5; }
 
   .stat-row { display: flex; gap: 12px; margin-bottom: 26px; page-break-inside: avoid; }
-  .stat-tile { flex: 1; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px; text-align: center; }
+  .stat-tile { flex: 1; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 8px; padding: 12px 10px; }
   .stat-value { font-size: 20px; font-weight: 700; color: var(--brand); }
   .stat-label { font-size: 10.5px; color: var(--ink-soft); text-transform: uppercase; letter-spacing: 0.05em; margin-top: 2px; }
 
   .section { margin-bottom: 30px; }
   .section h2 {
-    font-size: 16px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    font: 700 22px/1.15 Georgia, serif;
+    letter-spacing: -.015em;
     color: var(--ink);
     border-bottom: 1px solid var(--border);
     padding-bottom: 8px;
@@ -420,9 +437,15 @@ const STYLES = `
 
   .footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 10.5px; color: var(--ink-soft); display: flex; justify-content: space-between; }
 
+  @media screen and (max-width: 520px) {
+    .stat-row { flex-wrap: wrap; }
+    .stat-tile { flex-basis: 42%; }
+    .swot-grid, .rec-body { grid-template-columns: 1fr; }
+    .masthead h1 { font-size: 29px; }
+    .footer { flex-wrap: wrap; gap: 4px; }
+  }
   @media print {
     .page { padding: 0; max-width: none; }
-    a { color: inherit; }
     .section { break-inside: auto; }
   }
 `;
@@ -469,12 +492,14 @@ function renderSources(report: ReportJson): string {
     <h2>Research and sources</h2>
     <p>Source excerpts show what the cited pages say. SWOT and proposed actions are interpretations of the available evidence.</p>
     ${renderResearchDiagnostics(report.researchDiagnostics)}
-    ${entries.length ? `<ul>${entries.join('')}</ul>` : '<p>No source passages were cited in this report.</p>'}
+    ${entries.length ? `<ul class="source-list">${entries.join('')}</ul>` : '<p>No source passages were cited in this report.</p>'}
   </section>`;
 }
 
 export function renderReportHtml(report: ReportJson): string {
   const generatedLabel = formatDate(report.generatedAt);
+  const contactCount = report.businessPlaybook?.contactSourceIds?.filter(id =>
+    report.evidenceSources?.some(source => source.sourceId === id && source.contact)).length ?? 0;
   const insufficientBanner = report.insufficientEvidence
     ? `<div class="notice-banner">
         <strong>Insufficient public evidence</strong>
@@ -489,24 +514,33 @@ export function renderReportHtml(report: ReportJson): string {
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>InsightForge Report — ${esc(report.businessName)}</title>
   <style>${STYLES}</style>
 </head>
 <body>
   <div class="page">
     <header class="masthead">
-      <div class="brand">InsightForge Business Intelligence Report</div>
+      <div class="brand">InsightForge Market Research</div>
       <h1>${esc(report.businessName)}</h1>
       <p class="meta">${esc(report.industry)} &middot; ${esc(report.location)} &middot; Generated ${esc(generatedLabel)}</p>
     </header>
+
+    <nav class="report-index" aria-label="Report sections">
+      <a href="#exec-summary">Summary</a>
+      ${report.competitorPrices?.length ? '<a href="#competitor-prices">Competitor prices</a>' : ''}
+      ${report.businessPlaybook ? '<a href="#business-playbook">Entry plan</a><a href="#launch-roadmap">Roadmap</a>' : ''}
+      ${contactCount ? '<a href="#provider-contacts">Who to contact</a>' : ''}
+      <a href="#sources">Sources</a>
+    </nav>
 
     ${insufficientBanner}
 
     <div class="stat-row">
       ${renderStatTile(report.findings.length, 'Findings')}
-      ${renderStatTile(report.recommendations.length, 'Recommendations')}
       ${renderStatTile(report.evidenceSourceCount, 'Sources Used')}
-      ${renderStatTile(report.rejectedSourceCount, 'Sources Rejected')}
+      ${report.businessPlaybook ? renderStatTile(contactCount, 'Provider contacts') : renderStatTile(report.recommendations.length, 'Recommendations')}
+      ${report.rejectedSourceCount ? renderStatTile(report.rejectedSourceCount, 'Sources Rejected') : ''}
     </div>
 
     <section class="section" id="exec-summary">
