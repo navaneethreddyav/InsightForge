@@ -50,6 +50,7 @@ function ErrorNotice({ text }: { text: string }) {
 }
 function statusText(value: string) { return value.replaceAll('_', ' '); }
 const terminal = new Set(['cancelled', 'failed', 'complete']);
+const reviewerDemo = import.meta.env.VITE_INSIGHTFORGE_REVIEWER === 'true';
 
 export function WorkspacePage() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
@@ -113,10 +114,10 @@ export function WorkspacePage() {
             {workspaces.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
           </select>
         </label>}
-        <form className="flex flex-wrap items-end gap-2" onSubmit={event => void createWorkspace(event)}>
+        {!reviewerDemo && <form className="flex flex-wrap items-end gap-2" onSubmit={event => void createWorkspace(event)}>
           <label className="text-sm">New workspace<input className={field} name="name" required maxLength={160} /></label>
           <button className={secondary} disabled={busy}>Create workspace</button>
-        </form>
+        </form>}
       </div>
       {selected && <WorkspaceResearch key={selected} org={selected} role={workspaces.find(item => item.id === selected)?.role ?? 'viewer'} />}
     </>}
@@ -265,7 +266,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
             <p className="text-slate-600">{suggested.fromProfile && searchTerms === null && 'Your business profile suggested the search topic. '}Review these terms before starting. The worker uses public terms and the research geography to find sources and provider contacts.</p>
           </>}
         </fieldset>}
-        {canAddReferences && canSearch && <PublicSourceSearch base={base} buttonClass={secondary} fieldClass={field}
+        {!reviewerDemo && canAddReferences && canSearch && <PublicSourceSearch base={base} buttonClass={secondary} fieldClass={field}
           canSelect={references.length < 4} onSelect={candidate => setReferences(current =>
             current.some(reference => reference.sourceUrl === candidate.url) ? current
               : [...current, { title: candidate.title.slice(0, 160) || new URL(candidate.url).hostname, sourceUrl: candidate.url, passage: '' }])} />}
@@ -328,7 +329,7 @@ function JobProgress({ org, id, canWrite, canAddReferences, onUpdate }: {
   const path = `/orgs/${org}/jobs/${id}`;
   useEffect(() => {
     const controller = new AbortController();
-    const stream = new EventSource('/api/v1' + path + '/events');
+    const stream = reviewerDemo ? null : new EventSource('/api/v1' + path + '/events');
     let running = false;
     async function refresh() {
       if (running || controller.signal.aborted) return;
@@ -338,15 +339,15 @@ function JobProgress({ org, id, canWrite, canAddReferences, onUpdate }: {
         setJob(state);
         setError('');
         callback.current(state.status);
-        if (terminal.has(state.status)) { stream.close(); clearInterval(timer); }
+        if (terminal.has(state.status)) { stream?.close(); clearInterval(timer); }
       } catch (failure) {
         if (!controller.signal.aborted) setError(message(failure));
       } finally { running = false; }
     }
-    stream.addEventListener('status', () => { void refresh(); });
+    stream?.addEventListener('status', () => { void refresh(); });
     const timer = window.setInterval(() => { void refresh(); }, 5000);
     void refresh();
-    return () => { controller.abort(); stream.close(); clearInterval(timer); };
+    return () => { controller.abort(); stream?.close(); clearInterval(timer); };
   }, [path]);
   return <div className="space-y-3 rounded-lg bg-slate-50 p-4">
     <p role="status" className="capitalize">{job ? statusText(job.status) : 'Loading job…'}</p>
