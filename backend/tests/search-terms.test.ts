@@ -4,6 +4,15 @@ import { suggestPublicSearch } from '../../frontend/src/api/searchTerms.js';
 
 const footwear = { objectives: 'Making affortable vegan footware', industry: 'Market research', location: 'Hyderabad, Telangana, India' };
 
+test('a generic competitor pricing brief derives staffing searches from the selected profile', () => {
+  const profile = { objectives: 'Manpower business', industry: 'Service Industry', location: 'Hyderabad' };
+  const suggested = suggestPublicSearch('To know about existing business plans and their pricings.', 'Hyderabad', profile);
+  assert.equal(suggested.fromProfile, true);
+  assert.match(suggested.primary, /staffing agencies Hyderabad.*services/);
+  assert.match(suggested.secondary, /Hyderabad.*prices fees/);
+  assert.equal(suggestPublicSearch('Compare hospital staffing with my idea', 'Hyderabad', profile).fromProfile, false);
+});
+
 test('a comparison to my idea uses the business topic and city for both menu searches', () => {
   const profile = { objectives: 'Making healthy food bowls with touch of ayurveda', industry: 'Food', location: 'Hyderabad' };
   const searches = suggestPublicSearch('To know about the existing businesses and weak point and my idea vs exising ideas.', 'Hyderabad', profile);

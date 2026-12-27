@@ -1,12 +1,14 @@
 interface BusinessTopic { objectives: string; industry: string; location: string }
 
-const vagueObjective = /^(?:to\s+)?(?:know|learn|find out|research|understand|explore|look into|search|find)(?:\s+(?:more|about|for|in|a|an|this|the|market|opportunit(?:y|ies)|it|idea|field|business|thing|sector))*[\s.!?]*$/i;
-const profileReference = /\b(?:my|our|this) (?:business |product )?idea\b|^\s*(?:prices?|pricing|competitors?|market gaps?|weak points?)\s*[.!?]*$/i;
+const genericTerms = new Set(('a about all an analyse analyze and are assess at benchmarks business businesses check compare comparison competition competitive competitor competitors current demand differences discover do entry evaluate existing explore field find for gap gaps get how idea ideas in industry into is it its know learn look market my of opportunities opportunity options or our out plan plans point points price prices pricing pricings research search sector see service services start strategy strengths study the their them these this to understand versus vs want weak weaknesses what which who will with').split(' '));
+const terms = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 export function suggestPublicSearch(objective: string, geography: string, profile?: BusinessTopic) {
   const brief = objective.trim();
   const normalBrief = brief.replace(/^toi\s+/i, 'to ').replace(/\bseach\b/gi, 'search');
-  const useProfile = !!profile && (!brief || vagueObjective.test(normalBrief) || profileReference.test(normalBrief));
+  const locationTerms = new Set(terms(geography));
+  const objectiveTerms = terms(normalBrief.replace(/\b(?:exising|exisiting)\b/gi, 'existing'));
+  const useProfile = !!profile && objectiveTerms.every(term => genericTerms.has(term) || locationTerms.has(term));
   const topic = (useProfile ? profile.objectives.trim() || profile.industry : brief)
     .replace(/^(?:making|building|selling|launching)\s+/i, '')
     .replace(/\bfootware\b/gi, 'footwear')
@@ -16,6 +18,13 @@ export function suggestPublicSearch(objective: string, geography: string, profil
   const sameArea = places.some(place => place.toLowerCase() === city.split(',')[0].trim().toLowerCase());
   const region = sameArea ? places.at(-1) || city : city;
   const isService = /\b(?:software|SaaS|consulting|staffing)\b/i.test(topic);
+  if (useProfile && /\b(?:manpower|staffing|recruitment)\b/i.test(topic)) {
+    return {
+      fromProfile: true,
+      primary: `manpower staffing agencies ${city} contract staffing services`.trim().slice(0, 300),
+      secondary: `contract staffing recruitment agency ${city} published prices fees employer quotes`.trim().slice(0, 300),
+    };
+  }
   if (useProfile && /\bbowls?\b/i.test(topic) && /\b(?:food|meal|healthy|protein|salad)\b/i.test(topic)) {
     return {
       fromProfile: true,

@@ -68,7 +68,9 @@ function planBrief(brief: Brief): Plan {
 function draftReport(brief: Brief, collected: Collected, analysis: Analysis, heldQuestions = new Set<string>()): ReportJson {
   const byId = new Map(collected.evidence.map(source => [source.sourceId, source]));
   const publisherSources = collected.evidence.filter(source => /^(?:Supplied excerpt|Verified publisher page) · /.test(source.title)).map(source => source.sourceId);
-  const staffingRequested = /\b(?:staffing|manpower|recruitment|hire|hiring)\b/i.test([brief.input.objective, ...brief.input.questions, ...(brief.input.scope.publicSearchQueries ?? [])].join(' '));
+  const staffingRequested = /\b(?:staffing|manpower|recruitment|hire|hiring)\b/i.test([
+    brief.profile.industry, brief.profile.objectives, brief.input.objective, ...brief.input.questions, ...(brief.input.scope.publicSearchQueries ?? []),
+  ].join(' '));
   const providerSources = collected.evidence.every(source => source.title.startsWith('Verified resource · ')) ? collected.evidence.filter(source =>
     source.contact && (staffingRequested || !/staffing|recruitment/i.test(source.contact.role))).map(source => source.sourceId) : [];
   const findings = [...new Set([...publisherSources, ...analysis.selection.findings, ...providerSources])].slice(0, 6).flatMap(id => {
@@ -110,6 +112,9 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
         : attempted
         ? `Checked World Development Indicators for India (${attempted}). No validated source in the required scope directly answered this question.`
         : 'No approved evidence source matched this question’s subject and geography.',
+      ...(staffingRequested && /\b(?:price|prices|pricing|fees?|rates?|costs?)\b/i.test(question) && {
+        nextStep: 'Request itemised quotes for the same roles, headcount, worksite and shift pattern. Compare payroll, staffing fees and replacement terms separately.',
+      }),
     };
   });
   const used = new Set([...findings, ...customQuestionAnswers].map(item => item.sourceId).filter(Boolean));
