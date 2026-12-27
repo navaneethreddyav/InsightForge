@@ -1,38 +1,58 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>InsightForge reviewer demo</title>
-<meta name="description" content="Explore an independently reviewed InsightForge research report.">
-<link rel="stylesheet" href="./demo.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InsightForge | Market research and launch plans</title>
+  <meta name="description" content="Research a business idea, find provider contacts and build a plan to reach first sales.">
+  <meta name="theme-color" content="#112e27">
+  <link rel="stylesheet" href="./demo.css">
 </head>
 <body>
-<header><div class="wrap bar"><a href="./" class="brand">InsightForge</a><a href="https://github.com/navaneethreddyav/InsightForge">Source on GitHub ↗</a></div></header>
-<main class="wrap">
-  <p class="label">Reviewer demo</p>
-  <h1>From business idea<br>to first sale.</h1>
-  <p class="intro">Explore a published InsightForge report for launching appointment-booking software in Manchester. Follow the evidence, check who to contact, and see the launch plan.</p>
-  <section class="sample" aria-labelledby="sample-title">
-    <h2 id="sample-title">Appointment-booking software</h2>
-    <p>Manchester, UK · Independently reviewed sample</p>
-    <div class="actions">
-      <a href="./report.html">Open sample report</a>
-      <a href="./sample-report.pdf">Download PDF</a>
+<header class="header">
+  <div class="wrap bar">
+    <a href="./" class="brand"><span class="brand-mark" aria-hidden="true">IF</span> InsightForge</a>
+    <nav aria-label="Site navigation">
+      <a href="#sample">Sample report</a>
+      <a href="https://github.com/navaneethreddyav/InsightForge">GitHub <span aria-hidden="true">↗</span></a>
+    </nav>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-labelledby="headline">
+    <div class="wrap hero-content">
+      <p class="eyebrow">Market research workspace</p>
+      <h1 id="headline">Research your market.<br>Plan your launch.</h1>
+      <p class="intro">Start with a business idea and a location. Get cited findings, provider contacts, and a roadmap from idea to first sales.</p>
+      <div class="actions">
+        <a class="button primary" href="https://fabrics-lecture-fifty-johnston.trycloudflare.com/api/v1/auth/login">Start live research <span aria-hidden="true">↗</span></a>
+        <a class="button outline" href="#sample">Explore the sample <span aria-hidden="true">↓</span></a>
+      </div>
+      <p class="access-note">The live workspace requires the reviewer credentials supplied with your invitation.</p>
     </div>
-    <nav aria-label="Explore the sample">
-      <a href="./report.html#provider-contacts">Who to contact</a>
-      <a href="./report.html#launch-roadmap">Roadmap to first sales</a>
-      <a href="./report.html#sources">Publisher sources</a>
+  </section>
+  <section class="wrap sample" id="sample" aria-labelledby="sample-title">
+    <div class="sample-intro">
+      <p class="eyebrow">Sample report</p>
+      <h2 id="sample-title">Launching appointment-booking software</h2>
+      <p class="sample-meta">Manchester, UK · Independently reviewed</p>
+      <p>See which development providers serve Manchester, what the sources establish, and how to test the business before launch.</p>
+      <div class="actions">
+        <a class="button primary" href="./report.html">Open sample report <span aria-hidden="true">↗</span></a>
+        <a class="button secondary" href="./sample-report.pdf">Download PDF <span aria-hidden="true">↓</span></a>
+      </div>
+    </div>
+    <nav class="report-preview" aria-label="Jump to a section of the sample report">
+      <a href="./report.html#provider-contacts"><span><strong>Who to contact</strong><small>Provider capabilities and public enquiry routes</small></span><span aria-hidden="true">↗</span></a>
+      <a href="./report.html#launch-roadmap"><span><strong>Launch roadmap</strong><small>Steps and checkpoints through the first sale</small></span><span aria-hidden="true">↗</span></a>
+      <a href="./report.html#sources"><span><strong>Publisher sources</strong><small>Citations and retrieval dates</small></span><span aria-hidden="true">↗</span></a>
     </nav>
   </section>
-  <section class="setup">
-    <h2>Run a new search</h2>
-    <p>Open the live reviewer workspace with the access code supplied separately. Use the preloaded business profile or add your own, enter a research objective and geography, then click <strong>Start research</strong>.</p>
-    <p><a class="primary" href="https://fabrics-lecture-fifty-johnston.trycloudflare.com/api/v1/auth/login">Open live research workspace</a></p>
-    <p>The live workspace is available while the host computer and temporary tunnel are running. The sample report remains available here.</p>
-    <a href="https://github.com/navaneethreddyav/InsightForge#local-workspace-demo">Local setup instructions ↗</a>
-  </section>
 </main>
+<footer class="wrap footer">
+  <span>InsightForge</span>
+  <p>The live workspace is available while the host computer is online.</p>
+  <a href="https://github.com/navaneethreddyav/InsightForge#local-workspace-demo">Local setup <span aria-hidden="true">↗</span></a>
+</footer>
 </body>
 </html>
