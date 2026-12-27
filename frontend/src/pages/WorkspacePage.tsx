@@ -153,7 +153,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [business, setBusiness] = useState('');
-  const [editingBusiness, setEditingBusiness] = useState('');
+  const [profileEditor, setProfileEditor] = useState<'create' | 'edit' | null>(null);
   const [objective, setObjective] = useState('');
   const [geography, setGeography] = useState('');
   const [questions, setQuestions] = useState<string[]>(['']);
@@ -174,9 +174,11 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const [jobId, setJobId] = useState('');
   const [started, setStarted] = useState(false);
   const attempt = useRef<{ body: string; key: string } | null>(null);
+  const businessPicker = useRef<HTMLSelectElement>(null);
+  const researchObjective = useRef<HTMLTextAreaElement>(null);
   const canWrite = role !== 'viewer';
   const currentBusiness = businesses.find(item => item.id === business);
-  const editedBusiness = businesses.find(item => item.id === editingBusiness);
+  const editedBusiness = profileEditor === 'edit' ? currentBusiness : undefined;
   const suggested = suggestPublicSearch(objective, geography, currentBusiness?.profile);
   const searchPreview = searchTerms ?? suggested.primary;
   const extraPreview = extraTerms ?? suggested.secondary;
@@ -202,11 +204,20 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
 
   function chooseBusiness(id: string) {
     setBusiness(id);
+    setProfileEditor(null);
+    setProfileError('');
+    setSavedProfile('');
     const next = businesses.find(item => item.id === id);
     setGeography(current => current.trim() && current !== currentBusiness?.profile.location
       ? current : next?.profile.location ?? '');
     setSearchTerms(null);
     setExtraTerms(null);
+  }
+
+  function openProfileEditor(mode: 'create' | 'edit') {
+    setProfileEditor(mode);
+    setProfileError('');
+    setSavedProfile('');
   }
 
   async function saveBusiness(event: FormEvent<HTMLFormElement>) {
@@ -227,9 +238,9 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
         setSearchTerms(null);
         setExtraTerms(null);
       }
-      setEditingBusiness('');
+      setProfileEditor(null);
       setSavedProfile(saved.profile.name);
-      form.reset();
+      researchObjective.current?.focus();
     } catch (failure) { setProfileError(message(failure)); } finally { setSavingProfile(false); }
   }
 
@@ -260,21 +271,49 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   if (!ready) return <><ErrorNotice text={error} />{!error && <p role="status">Loading businesses and jobs…</p>}</>;
   return <div className="space-y-6">
     <ErrorNotice text={error} />
-    {canWrite && <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <form className={panel + ' forge-research space-y-4'} onSubmit={event => void startResearch(event)} onChange={() => setResearchError('')} onInvalid={event => {
+    {canWrite && <section className={panel + ' forge-research space-y-5'} aria-labelledby="new-research-heading">
+      <h2 id="new-research-heading">New research</h2>
+      <div className="space-y-3">
+        <label className="block text-sm">Business<select ref={businessPicker} className={field} value={business}
+          disabled={savingProfile || starting} onChange={event => chooseBusiness(event.target.value)}>
+          <option value="">Choose a business</option>
+          {businesses.map(item => <option value={item.id} key={item.id}>{item.profile.name}</option>)}
+        </select></label>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={secondary} aria-expanded={profileEditor === 'create'} disabled={savingProfile || starting}
+            onClick={() => openProfileEditor('create')}>Create business</button>
+          {currentBusiness && <button type="button" className={secondary} aria-expanded={profileEditor === 'edit'} disabled={savingProfile || starting}
+            onClick={() => openProfileEditor('edit')}>Edit selected business</button>}
+        </div>
+        {profileEditor && <form key={profileEditor} className="forge-aside space-y-3 rounded-xl border border-slate-200 p-4" onSubmit={event => void saveBusiness(event)}>
+          <h3 className="font-semibold">{editedBusiness ? 'Edit business profile' : 'New business profile'}</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {([['name','Business name',160],['industry','Industry',160],['location','Location',160],['stage','Stage',160],['audience','Audience',1000],['objectives','Business objectives',1500]] as const)
+              .map(([name, label, max]) => <label className="text-sm" key={name}>{label}
+                <input className={field} name={name} defaultValue={editedBusiness?.profile[name]} required maxLength={max}
+                  disabled={savingProfile} autoFocus={name === 'name'} />
+              </label>)}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button className={action} disabled={savingProfile}>{savingProfile ? 'Saving business…' : editedBusiness ? 'Save business changes' : 'Save business'}</button>
+            <button type="button" className={secondary} disabled={savingProfile} onClick={() => {
+              setProfileEditor(null);
+              businessPicker.current?.focus();
+            }}>Cancel</button>
+          </div>
+          <ErrorNotice text={profileError} />
+        </form>}
+        {savedProfile && <p role="status" className="text-sm text-slate-700">Saved and selected {savedProfile}.</p>}
+      </div>
+      <form className="space-y-4 border-t border-slate-200 pt-5" aria-label="Research details"
+        onSubmit={event => void startResearch(event)} onChange={() => setResearchError('')} onInvalid={event => {
         const invalid = event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
         if (event.currentTarget.querySelector('input:invalid, select:invalid, textarea:invalid') !== invalid) return;
         const label = invalid.labels?.[0]?.textContent?.trim();
         setStarted(false);
         setResearchError(label ? `${label}. ${invalid.validationMessage}` : invalid.validationMessage);
       }}>
-        <h2 className="text-lg font-semibold">New research</h2>
-        <label className="block text-sm">Business<select required className={field} value={business}
-          disabled={savingProfile || starting} onChange={event => chooseBusiness(event.target.value)}>
-          <option value="">Choose a business</option>
-          {businesses.map(item => <option value={item.id} key={item.id}>{item.profile.name}</option>)}
-        </select></label>
-        <label className="block text-sm">Research objective<textarea required className={field} value={objective}
+        <label className="block text-sm">Research objective<textarea ref={researchObjective} required className={field} value={objective}
           onChange={event => setObjective(event.target.value)} maxLength={1500} rows={2} /></label>
         <label className="block text-sm">Geography<input required className={field} value={geography}
           onChange={event => setGeography(event.target.value)} maxLength={160} /></label>
@@ -322,7 +361,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
             onClick={() => setReferences(current => [...current, { title: '', sourceUrl: '', passage: '' }])}>Add reference</button>
         </details>}
         <div className="flex flex-wrap gap-2">
-          <button className={action} disabled={!business || savingProfile || starting}
+          <button className={action} disabled={!business || profileEditor !== null || savingProfile || starting}
             aria-describedby={!business ? 'business-required' : undefined}>{starting ? 'Starting research…' : 'Start research'}</button>
           <button className={secondary} type="button" onClick={() => {
             setObjective('Find the current national population of India.');
@@ -335,29 +374,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
         <ErrorNotice text={researchError} />
         {started && <p role="status" className="text-sm text-slate-700">Research started. <a className="text-indigo-800 underline" href="#research-jobs">View research jobs</a></p>}
       </form>
-      <form key={editedBusiness?.id ?? 'new-business'} className={panel + ' forge-aside space-y-3'} onSubmit={event => void saveBusiness(event)}>
-        <h2 className="text-lg font-semibold">Business profile</h2>
-        <label className="block text-sm">Profile to edit
-          <select className={field} value={editingBusiness} disabled={savingProfile || starting} onChange={event => {
-            setEditingBusiness(event.target.value);
-            setProfileError('');
-            setSavedProfile('');
-          }}>
-            <option value="">Create a new business</option>
-            {businesses.map(item => <option key={item.id} value={item.id}>{item.profile.name}</option>)}
-          </select>
-        </label>
-        <div className="grid grid-cols-2 gap-3">
-          {([['name','Business name',160],['industry','Industry',160],['location','Location',160],['stage','Stage',160],['audience','Audience',1000],['objectives','Business objectives',1500]] as const)
-            .map(([name, label, max]) => <label className="text-sm" key={name}>{label}
-              <input className={field} name={name} defaultValue={editedBusiness?.profile[name]} required maxLength={max} disabled={savingProfile} />
-            </label>)}
-        </div>
-        <button className={secondary} disabled={savingProfile || starting}>{savingProfile ? 'Saving business…' : editedBusiness ? 'Save business changes' : 'Create business'}</button>
-        <ErrorNotice text={profileError} />
-        {savedProfile && <p role="status" className="text-sm text-slate-700">Saved {savedProfile}. It is available under New research.</p>}
-      </form>
-    </div>}
+    </section>}
     <section id="research-jobs" className={panel + ' space-y-3'}>
       <h2 className="text-lg font-semibold">Research jobs</h2>
       {jobs.length === 0 && <p className="text-sm text-slate-600">No research jobs yet.</p>}
