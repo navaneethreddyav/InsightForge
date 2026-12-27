@@ -9,6 +9,25 @@ const candidate = (url: string, title: string): DiscoveryCandidate => ({
   url, title, provider: 'tavily', questionIds: [], retrievedAt: '2026-12-26T10:00:00Z',
 });
 
+test('verifies a directly published bowl menu and a starting price using local publisher text', async () => {
+  const menu = 'https://kitchen.example.com/menu';
+  const listing = 'https://bowls.example.com/product/weight-loss-meal-bowl';
+  const outside = 'https://diner.example.com/menu';
+  const directory = 'https://zomato.com/hyderabad/example/menu';
+  const result = await collectPublisherEvidence([candidate(menu, 'Kitchen menu'), candidate(listing, 'Protein Bowl | Kitchen'),
+    candidate(outside, 'Diner menu'), candidate(directory, 'Delivery listings')], ['healthy food bowls Hyderabad menu prices'], 'Hyderabad, India', async urls => {
+    assert.deepEqual(urls, [listing, menu, outside]);
+    return [
+      { url: listing, raw_content: 'Deliver fresh meals in Hyderabad.\nRegister [...] Weight Loss Meal Bowl\nStarts from ₹4,499.00' },
+      { url: menu, raw_content: 'Our Hyderabad branch menu\nCrispy Falafel Bowl\n₹329' },
+      { url: outside, raw_content: 'Our Bengaluru branch menu\nCrispy Falafel Bowl\n₹199' },
+    ];
+  }, new AbortController().signal);
+  assert.deepEqual(result.sources.map(source => source.sourceUrl), [listing, menu]);
+  assert.match(result.sources[0].passage, /^Weight Loss Meal Bowl · Advertised from ₹4,499\.00/);
+  assert.match(result.sources[1].passage, /Crispy Falafel Bowl · Advertised menu price ₹329/);
+});
+
 test('converts bounded publisher text into evidence and ignores snippets, redirects and unsafe destinations', async () => {
   const searches = ['vegan sandals Hyderabad'];
   const transport: typeof fetch = async (url, options) => {

@@ -6,6 +6,9 @@ import type { storefrontOffer } from './storefront-price.js';
 const productPath = /\/(?:products?|item|p)\//i;
 const storePath = /\/(?:[^/]*store-locator|[^/]*brand-store|locations?)(?:[/-]|$)|\/[^/]+-store-in-[^/]+/i;
 const cataloguePath = /\/(?:collections?|catalogue|catalog|shop)\/|^\/pages\/(?:our-story|about-us)\/?$/i;
+const menuPath = /\/(?:menus?|food-menu)(?:[/.\-]|$)/i;
+const foodTerms = /\b(?:bowls?|salads?|meals?)\b/i;
+const menuAggregators = /(?:^|\.)(?:zomato|swiggy|magicpin|restaurant-guru|tripadvisor|justdial|youtube|instagram|facebook)\.[a-z.]+$/i;
 const price = /(?:₹|\bINR\b|\bRs\.?)[ \t]*(\d[\d,]*(?:\.\d{1,2})?)/i;
 const productTerms = /\b(?:vegan|footwear|shoes?|sandals?|flats?|sliders?|sneakers?)\b/i;
 
@@ -43,7 +46,7 @@ export function productPublishers(candidates: DiscoveryCandidate[]) {
 }
 
 function publisherLines(raw: string) {
-  return raw.split('\n').map(line => line.replace(/^[#>*\s]+/, '').replaceAll(/\s+/g, ' ').trim()).filter(Boolean);
+  return raw.split(/\n|\[\.\.\.\]/).map(line => line.replace(/^[#>*\s]+/, '').replaceAll(/\s+/g, ' ').trim()).filter(Boolean);
 }
 
 function listingPassage(lines: string[], title: string, sourceUrl: string, veganRequested: boolean) {
@@ -58,36 +61,64 @@ function listingPassage(lines: string[], title: string, sourceUrl: string, vegan
   });
   if (index < 0) return;
   const nearby = lines.slice(index + 1, index + 9);
+  const startingPrice = nearby.slice(0, 3).find(line => /^(?:starts? |starting )?from\s*₹\s*\d/i.test(line))?.match(price)?.[1];
+  if (startingPrice) return words(lines[index], 14) + ` · Advertised from ₹${startingPrice}`;
   const advertised = nearby.find(line => /\b(?:sale|current|offer) price\b/i.test(line) && price.test(line));
   const amount = advertised?.match(price)?.[1] ?? nearby.map(line => line.match(/^₹\s*(\d[\d,]*(?:\.\d{1,2})?)\s*MRP\s*₹/i)?.[1]).find(Boolean);
   return words(lines[index], 14) + (amount ? ` · Advertised price ₹${amount}` : ' · Listed product');
+}
+
+function menuPassage(lines: string[], city: string) {
+  const local = lines.find(line => line.length <= 200 && locationMention(line, city) &&
+    /\b(?:delivery|deliver|address|located|location|visit|outlet|branch|menu)\b/i.test(line));
+  if (!local) return;
+  for (const [index, line] of lines.entries()) {
+    const dish = /^([\p{L}][\p{L}\p{N} &'’(),-]{5,75}\b)(?:\s*₹\s*([\d,]+(?:\.\d{1,2})?))?$/u.exec(line);
+    if (!dish || !/\bbowl\b/i.test(dish[1])) continue;
+    const amount = dish[2] ?? lines.slice(index + 1, index + 4)
+      .find(next => /^₹\s*[\d,]+(?:\.\d{1,2})?$/.test(next))?.match(price)?.[1];
+    if (amount && Number(amount.replaceAll(',', '')) > 0) {
+      return `${dish[1]} · Advertised menu price ₹${amount} · Publisher location text: “${words(local, 10)}”`;
+    }
+  }
+}
+
+function locationMention(line: string, city: string) {
+  return !!city && new RegExp('(?:^|[^\\p{L}\\p{N}])' + city.replace(/[.*+?^$\{\}()|[\]\\]/g, '\\$&') + '(?:$|[^\\p{L}\\p{N}])', 'iu').test(line);
 }
 
 async function collectPublisherEvidence(
   candidates: DiscoveryCandidate[], queries: string[], geography: string,
   extract: ReturnType<typeof tavilyExtract>, signal: AbortSignal, verifyPrice?: typeof storefrontOffer,
 ) {
-  const selected = new Map<string, { title: string; kind: 'product' | 'store' | 'catalogue' }>();
+  const selected = new Map<string, { title: string; kind: 'product' | 'store' | 'catalogue' | 'menu' }>();
   const storeHosts = new Set<string>();
   const productHosts = new Set<string>();
   const veganRequested = /\bvegan\b/i.test(queries.join(' '));
+  const foodRequested = /\bbowls?\b/i.test(queries.join(' ')) && /\b(?:restaurant|food|healthy|protein|salad|meal|menu)\b/i.test(queries.join(' '));
+  const menuHosts = new Set<string>();
   let products = 0;
   const city = geography.split(',')[0].trim().toLowerCase();
   const priority = (candidate: DiscoveryCandidate) => productPath.test(candidate.url) ? 5 : storePath.test(candidate.url)
-    ? (candidate.url.toLowerCase().includes(city) ? 4 : 3) : cataloguePath.test(candidate.url) ? 2 : 0;
+    ? (candidate.url.toLowerCase().includes(city) ? 4 : 3) : foodRequested && menuPath.test(candidate.url) ? 3 : cataloguePath.test(candidate.url) ? 2 : 0;
   const ordered = [...candidates].sort((a, b) => priority(b) - priority(a));
   for (const candidate of ordered) {
     const url = publisherUrl(candidate.url);
     if (!url || selected.has(url.href)) continue;
     const product = productPath.test(url.pathname);
     const store = storePath.test(url.pathname) || url.hostname.startsWith('stores.');
+    const menu = foodRequested && menuPath.test(url.pathname) && !menuAggregators.test(url.hostname);
     const catalogue = veganRequested && matchesVeganFootwear(candidate.title) && (url.pathname === '/' || cataloguePath.test(url.pathname));
-    if (!product && !store && !catalogue) continue;
+    if (!product && !store && !catalogue && !menu) continue;
     if (store && storeHosts.has(url.hostname)) continue;
     const host = url.hostname.replace(/^www\./, '');
     if (product && (products >= 3 || productHosts.has(host) || /\.(?:oembed|json)$/i.test(url.pathname))) continue;
     if (product && /\b(?:vegan|footwear|shoes?|sandals?)\b/i.test(queries.join(' ')) && !productTerms.test(candidate.title)) continue;
-    selected.set(url.href, { title: candidate.title, kind: product ? 'product' : store ? 'store' : 'catalogue' });
+    if (foodRequested && (menuAggregators.test(url.hostname) || (product && !foodTerms.test(candidate.title)))) continue;
+    if (veganRequested && menu) continue;
+    if (menu && menuHosts.has(host)) continue;
+    selected.set(url.href, { title: candidate.title, kind: product ? 'product' : store ? 'store' : menu ? 'menu' : 'catalogue' });
+    if (menu) menuHosts.add(host);
     if (store) storeHosts.add(url.hostname);
     if (product) {
       products++;
@@ -108,7 +139,8 @@ async function collectPublisherEvidence(
   const pending = [...selected.keys()].filter(url => !seen.has(url.split(/[?#]/, 1)[0]));
   if (!pending.length) return { sources: priced, outcome: priced.length ? 'verified' : 'no_matching_publisher_text' };
   try {
-    const results = await extract(pending, queries.join(' ').slice(0, 300), signal);
+    const focus = foodRequested ? `${geography} restaurant delivery area menu food bowls item advertised price starts from INR` : queries.join(' ');
+    const results = await extract(pending, focus.slice(0, 300), signal);
     const sources: Omit<ReportEvidenceSource, 'sourceId'>[] = results.flatMap(({ url, raw_content }) => {
       const sourceUrl = publisherUrl(url)?.href;
       const source = sourceUrl && selected.get(sourceUrl);
@@ -121,7 +153,12 @@ async function collectPublisherEvidence(
         ? lines.find(line => line.length >= 25 && line.length <= 150 && matchesVeganFootwear(line)) : undefined;
       const catalogueTag = source.kind === 'catalogue' && cataloguePath.test(new URL(sourceUrl).pathname) && price.test(raw_content)
         ? lines.map(line => line.match(/\bvegan,\s*PETA-approved\b/i)?.[0]).find(Boolean) : undefined;
-      const passage = source.kind === 'product' ? listingPassage(lines, source.title, sourceUrl, veganRequested)
+      const localFood = foodRequested && source.kind === 'product' ? lines.find(line => locationMention(line, city) &&
+        /\b(?:delivery|deliver|address|located|location)\b/i.test(line)) : undefined;
+      const listing = source.kind === 'product' ? listingPassage(lines, source.title, sourceUrl, veganRequested) : undefined;
+      const passage = source.kind === 'menu' ? menuPassage(lines, city)
+        : listing && foodRequested ? (localFood ? `${listing} · Publisher service area: “${words(localFood, 15)}”` : undefined)
+        : source.kind === 'product' ? listing
         : address ? words(address, 20) : catalogueLine ? words(catalogueLine, 20)
         : catalogueTag ? `Publisher catalogue label: ${catalogueTag}` : undefined;
       if (!passage || passage.length < 25) return [];

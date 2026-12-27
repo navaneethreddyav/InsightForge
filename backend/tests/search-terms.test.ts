@@ -4,6 +4,14 @@ import { suggestPublicSearch } from '../../frontend/src/api/searchTerms.js';
 
 const footwear = { objectives: 'Making affortable vegan footware', industry: 'Market research', location: 'Hyderabad, Telangana, India' };
 
+test('a comparison to my idea uses the business topic and city for both menu searches', () => {
+  const profile = { objectives: 'Making healthy food bowls with touch of ayurveda', industry: 'Food', location: 'Hyderabad' };
+  const searches = suggestPublicSearch('To know about the existing businesses and weak point and my idea vs exising ideas.', 'Hyderabad', profile);
+  assert.equal(searches.fromProfile, true);
+  assert.match(searches.primary, /healthy food bowls Hyderabad.*menu prices/);
+  assert.match(searches.secondary, /protein bowls.*Hyderabad.*menu/);
+});
+
 test('a vague objective uses the business topic for local and broader public searches', () => {
   const suggestion = suggestPublicSearch('To know about it.', 'Hyderabad', footwear);
   assert.deepEqual(suggestion, {
