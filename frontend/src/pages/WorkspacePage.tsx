@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CoreApiError, coreRequest } from '../api/core';
-import { suggestPublicSearch } from '../api/searchTerms';
+import { suggestPublicSearch, suggestQuestionSearches } from '../api/searchTerms';
 import { PublicSourceSearch } from './PublicSourceSearch';
 
 interface Workspace { id: string; name: string; role: string }
@@ -18,7 +18,7 @@ interface ResearchContract {
   'x-public-search-enabled'?: boolean;
   paths?: Record<string, {
     post?: { requestBody?: { content?: Record<string, {
-      schema?: { properties?: { scope?: { properties?: { references?: unknown; publicSearchQueries?: unknown } } } }
+      schema?: { properties?: { scope?: { properties?: { references?: unknown; publicSearchQueries?: unknown; publicQuestionSearches?: unknown } } } }
     }> } };
   }>;
 }
@@ -169,6 +169,8 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const [canAddReferences, setCanAddReferences] = useState(false);
   const [canSearch, setCanSearch] = useState(false);
   const [canVerifyPages, setCanVerifyPages] = useState(false);
+  const [canSearchQuestions, setCanSearchQuestions] = useState(false);
+  const [searchQuestions, setSearchQuestions] = useState(true);
   const [autoSearch, setAutoSearch] = useState(true);
   const [searchTerms, setSearchTerms] = useState<string | null>(null);
   const [extraTerms, setExtraTerms] = useState<string | null>(null);
@@ -183,6 +185,8 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const suggested = suggestPublicSearch(objective, geography, currentBusiness?.profile);
   const searchPreview = searchTerms ?? suggested.primary;
   const extraPreview = extraTerms ?? suggested.secondary;
+  const submittedQuestions = questions.map(question => question.trim()).filter(Boolean);
+  const questionSearches = canSearchQuestions ? suggestQuestionSearches(submittedQuestions, geography, searchPreview) : [];
 
   useEffect(() => {
     const controller = new AbortController();
@@ -198,6 +202,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
       setCanAddReferences(!!scope?.references);
       setCanSearch(contract?.['x-public-search-enabled'] === true);
       setCanVerifyPages(contract?.['x-public-search-enabled'] === true && !!scope?.publicSearchQueries);
+      setCanSearchQuestions(!!scope?.publicQuestionSearches);
       setReady(true);
     }).catch(failure => { if (!controller.signal.aborted) setError(message(failure)); });
     return () => controller.abort();
@@ -254,8 +259,9 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
       const publicSearchQueries = canVerifyPages && autoSearch
         ? [searchPreview.trim(), extraPreview.trim()].filter(query => query.length >= 3) : [];
       const body = JSON.stringify({
-        businessId: business, objective: objective.trim(), questions: questions.map(question => question.trim()).filter(Boolean),
+        businessId: business, objective: objective.trim(), questions: submittedQuestions,
         scope: { geography: geography.trim(), ...(references.length ? { references } : {}),
+          ...(publicSearchQueries.length && searchQuestions && questionSearches.length && { publicQuestionSearches: questionSearches }),
           ...(publicSearchQueries.length ? { publicSearchQueries } : {}) },
       });
       if (attempt.current?.body !== body) attempt.current = { body, key: crypto.randomUUID() };
@@ -336,6 +342,12 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
             <label className="block">Second public search (optional)<input className={field} value={extraPreview}
               onChange={event => setExtraTerms(event.target.value)} minLength={3} maxLength={300} /></label>
             <p className="text-slate-600">{suggested.fromProfile && searchTerms === null && 'Your business profile suggested the search topic. '}Review these terms before starting. The worker uses public terms and the research geography to find sources and provider contacts.</p>
+            {!!questionSearches.length && <div className="space-y-2 border-t border-slate-200 pt-3">
+              <label className="flex items-center gap-2 font-medium"><input type="checkbox" checked={searchQuestions}
+                onChange={event => setSearchQuestions(event.target.checked)} /> Send these question searches to Tavily</label>
+              {searchQuestions && <ul className="space-y-1 text-slate-600">{questionSearches.map(row =>
+                <li key={row.questionId}><strong>{row.questionId}</strong> · {row.query}</li>)}</ul>}
+            </div>}
           </>}
         </fieldset>}
         {!reviewerDemo && canAddReferences && canSearch && <PublicSourceSearch base={base} buttonClass={secondary} fieldClass={field}
@@ -564,7 +576,11 @@ export function WorkspaceReportPage() {
     {document.customQuestionAnswers.length > 0 && <section className={panel}>
       <h2 className="text-lg font-semibold">Your questions</h2><dl className="mt-3 space-y-4">
         {document.customQuestionAnswers.map((answer, i) => <div key={answer.questionId ?? i}>
-          <dt className="font-medium">{answer.question}</dt><dd className="mt-1 text-slate-700">{answer.answer}
+          <dt className="font-medium">{answer.question}</dt><dd className="mt-1 whitespace-pre-line text-slate-700">
+            {answer.basis === 'SUGGESTED_ACTION' && <span className="forge-status mr-2">Suggested action</span>}
+            {answer.basis === 'FACT' && <span className="forge-status mr-2">Sourced answer</span>}
+            {answer.basis === 'INSUFFICIENT_EVIDENCE' && <span className="forge-status mr-2" data-status="insufficient">Evidence gap</span>}
+            {answer.answer}
             {answer.evidence?.map(item => <span key={item.sourceId}>{sourceLink(item.sourceId)}</span>) ?? sourceLink(answer.sourceId)}
             {answer.nextStep && <p className="mt-1 text-sm text-slate-600"><strong>Next step</strong> {answer.nextStep}</p>}</dd>
         </div>)}

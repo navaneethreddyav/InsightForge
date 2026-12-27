@@ -247,6 +247,7 @@ function renderBusinessPlaybook(plan: ReportJson['businessPlaybook'], sources: R
 }
 
 const BASIS_LABEL: Record<string, string> = {
+  SUGGESTED_ACTION: 'Suggested action',
   FACT: 'Source excerpt',
   INFERENCE: 'Inference',
   ASSUMPTION: 'Assumption (from your context)',
@@ -407,7 +408,7 @@ const STYLES = `
   .qa-list { display: flex; flex-direction: column; gap: 14px; }
   .qa-item { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }
   .qa-question { margin: 0 0 6px; font-weight: 700; font-size: 13.5px; color: var(--ink); }
-  .qa-answer { margin: 0 0 8px; font-size: 13px; }
+  .qa-answer { margin: 0 0 8px; font-size: 13px; white-space: pre-line; }
 
   .swot-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .swot-quadrant { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; page-break-inside: avoid; }

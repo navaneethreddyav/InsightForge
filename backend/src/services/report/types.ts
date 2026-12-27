@@ -26,7 +26,7 @@ export interface ReportSwot {
   threats: string[];
 }
 
-export type CustomQuestionBasis = 'FACT' | 'INFERENCE' | 'ASSUMPTION' | 'INSUFFICIENT_EVIDENCE';
+export type CustomQuestionBasis = 'FACT' | 'INFERENCE' | 'ASSUMPTION' | 'SUGGESTED_ACTION' | 'INSUFFICIENT_EVIDENCE';
 
 export interface CustomQuestionAnswer {
   questionId?: string;
@@ -60,6 +60,7 @@ export interface ReportEvidenceSource {
   title: string;
   fetchedAt: string;
   passage: string;
+  questionIds?: string[];
   market?: { kind: 'product'; brand: string; product: string; amount: number; from: boolean } | { kind: 'store'; city: string };
   contact?: ProviderContact;
 }
@@ -243,7 +244,7 @@ export function validateReportJson(input: unknown): ReportJsonValidation {
     }
   }
 
-  const VALID_BASIS: CustomQuestionBasis[] = ['FACT', 'INFERENCE', 'ASSUMPTION', 'INSUFFICIENT_EVIDENCE'];
+  const VALID_BASIS: CustomQuestionBasis[] = ['FACT', 'INFERENCE', 'ASSUMPTION', 'SUGGESTED_ACTION', 'INSUFFICIENT_EVIDENCE'];
   if (!Array.isArray(r.customQuestionAnswers)) {
     errors.customQuestionAnswers = 'customQuestionAnswers must be an array (empty if no questions were submitted)';
   } else {
@@ -370,7 +371,8 @@ export function validateReportCompleteness(
   for (const [index, answer] of report.customQuestionAnswers.entries()) {
     if (answer.question !== submitted[index]?.question ||
         (report.evidenceSources !== undefined && answer.questionId !== `Q${index + 1}`) ||
-        (answer.basis !== 'INSUFFICIENT_EVIDENCE' && (answer.evidence?.length
+        (answer.basis === 'SUGGESTED_ACTION' && (answer.sourceId || answer.evidence?.length)) ||
+        (answer.basis !== 'INSUFFICIENT_EVIDENCE' && answer.basis !== 'SUGGESTED_ACTION' && (answer.evidence?.length
           ? !answer.evidence.every(item => supports(item.sourceId, item.passage))
           : !supports(answer.sourceId, answer.answer)))) {
       errors[`customQuestionAnswers[${index}]`] = 'Question identity or evidence passage does not match';

@@ -23,6 +23,9 @@ export const researchInput = z.strictObject({
     geography: shortText,
     competitors: z.array(shortText).max(10).default([]),
     publicSearchQueries: z.array(publicSearchInput.shape.query).min(1).max(2).optional(),
+    publicQuestionSearches: z.array(z.strictObject({
+      questionId: z.string().regex(/^Q(?:[1-9]|10)$/), query: publicSearchInput.shape.query,
+    })).max(2).optional(),
     references: z.array(z.strictObject({
       sourceUrl: z.url({ protocol: /^https$/ }).max(500).refine(value => {
         const url = new URL(value);

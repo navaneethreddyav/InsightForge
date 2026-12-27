@@ -3,6 +3,18 @@ interface BusinessTopic { objectives: string; industry: string; location: string
 const genericTerms = new Set(('a about all an analyse analyze and are assess at benchmarks business businesses check compare comparison competition competitive competitor competitors current demand differences discover do entry evaluate existing explore field find for gap gaps get how idea ideas in industry into is it its know learn look market my of opportunities opportunity options or our out plan plans point points price prices pricing pricings research search sector see service services start strategy strengths study the their them these this to understand versus vs want weak weaknesses what which who will with').split(' '));
 const terms = (value: string) => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
+export function suggestQuestionSearches(questions: string[], geography: string, marketPreview: string) {
+  const topic = marketPreview.trim();
+  if (!topic) return [];
+  return questions.map((question, index) => ({ question: question.trim(), questionId: `Q${index + 1}` }))
+    .filter(({ question }) => question && !/^how (?:can|do|should|would) (?:i|we) (?:start|enter|break into|get into|launch)/i.test(question))
+    .slice(0, 2).map(({ question, questionId }) => ({ questionId, query:
+      (/\bai agents?\b/i.test(question) && /\b(?:what|which|examples?|list)\b/i.test(question)
+        ? 'AI agent products official documentation prebuilt business workflow agents'
+        : `${question.replace(/[?.!]+$/, '').slice(0, 120)} ${topic.slice(0, 100)} ${geography.slice(0, 45)} official sources`).slice(0, 300),
+    }));
+}
+
 export function suggestPublicSearch(objective: string, geography: string, profile?: BusinessTopic) {
   const brief = objective.trim();
   const normalBrief = brief.replace(/^toi\s+/i, 'to ').replace(/\bseach\b/gi, 'search');

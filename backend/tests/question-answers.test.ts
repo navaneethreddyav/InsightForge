@@ -41,3 +41,12 @@ test('a prototyping contact leaves an all-in cost question open and suggests lik
   assert.match(answer?.nextStep ?? '', /dated quotes.*same specifications/);
   assert.equal(answer?.evidence, undefined);
 });
+
+test('answers agent examples with question-matched evidence and entry with clearly labelled guidance', () => {
+  const source = { ...base('S1'), questionIds: ['Q2'], passage: 'The agent can generate campaign briefs and automate content workflows.' };
+  const examples = researchAnswer('What AI agents are there?', 'Q2', [source, { ...source, sourceId: 'S2', questionIds: ['Q1'] }]);
+  assert.deepEqual(examples?.evidence?.map(item => item.sourceId), ['S1']);
+  const entry = researchAnswer('How can I get into this industry?', 'Q3', [], 'Creating AI agents');
+  assert.equal(entry?.basis, 'SUGGESTED_ACTION');
+  assert.match(entry?.answer ?? '', /human approval.*paid pilot/);
+});

@@ -3,7 +3,15 @@ import type { CustomQuestionAnswer, ReportEvidenceSource } from './types.js';
 const unobserved = /\b(?:willing(?:ness)?|demand|taste|interest|retention|sales volume|conversion|preferences?|market share|in stock|will .* buy|how many .* sell|should .* charge)\b/i;
 const pricing = /\b(?:prices?|pricing|priced|costs?|fees?|how much)\b/i;
 
-export function researchAnswer(question: string, questionId: string, sources: ReportEvidenceSource[]): CustomQuestionAnswer | undefined {
+export function researchAnswer(question: string, questionId: string, sources: ReportEvidenceSource[], topic = ''): CustomQuestionAnswer | undefined {
+  if (/^how (?:can|do|should|would) (?:i|we) (?:start|enter|break into|get into|launch)\b/i.test(question)) {
+    const ai = /\bai agents?\b/i.test(`${topic} ${question}`);
+    return { question, questionId, basis: 'SUGGESTED_ACTION', answer: ai
+      ? 'Start with one low-risk workflow, such as drafting customer enquiries for human approval. Interview a buyer about how they handle it today. Build a prototype with one integration and sample data. Test accuracy, time saved, and escalation when the agent is unsure. Offer a small paid pilot before expanding its permissions.'
+      : 'Choose one customer group and a problem they already spend time or money on. Interview potential buyers, compare what they use today, and scope one offer. Get the quotes needed to cost a small pilot, define success criteria, and ask for a paid trial before committing to a broader launch.',
+      nextStep: ai ? 'Write a one-page pilot brief with the buyer, workflow, human approval point, and minimum acceptable accuracy.'
+        : 'Choose one buyer group and schedule three interviews about their most recent purchase.' };
+  }
   if (unobserved.test(question)) {
     const stock = /\bin stock\b/i.test(question);
     return { question, questionId, basis: 'INSUFFICIENT_EVIDENCE',
@@ -11,6 +19,13 @@ export function researchAnswer(question: string, questionId: string, sources: Re
         : 'The available sources do not measure the customer behaviour or commercial outcome in this question.',
       nextStep: stock ? 'Confirm the exact item and size with the branch before quoting delivery.'
         : 'State the offer and price to target buyers, record paid orders or repeat purchases as appropriate, and compare the result with the proposed target.' };
+  }
+  const direct = sources.filter(source => source.questionIds?.includes(questionId));
+  if (/\bai agents?\b/i.test(question) && /\b(?:what|which|examples?|list)\b/i.test(question) && direct.length) {
+    return { question, questionId, basis: 'FACT',
+      answer: direct.map(source => `${new URL(source.sourceUrl).hostname.replace(/^www\./, '')} · ${source.passage}`).join('\n'),
+      evidence: direct.map(source => ({ sourceId: source.sourceId, passage: source.passage })),
+      nextStep: 'Compare one use case across the examples. Check integration, human approval, data handling, and published pricing before choosing a tool.' };
   }
   const contactQuestion = /\b(?:contact|hire|staffing|manpower|manufactur(?:ers?|ing)|prototypes?|prototyping|suppliers?)\b|\bwho\b.*\b(?:build|develop)\b/i.test(question);
   if (contactQuestion && !pricing.test(question)) {

@@ -35,7 +35,7 @@ export async function independentlyReview(
       playbook?.contactSourceIds?.includes(source.sourceId) && source.sourceId === row.sourceId && source.passage === row.claim)).map(row =>
       ({ target: row.sourceId, kind: 'sourced observation', claim: row.claim, sources: [row.sourceId] })),
     ...document.customQuestionAnswers.filter(row => row.basis !== 'INSUFFICIENT_EVIDENCE').map(row =>
-      ({ target: row.questionId, kind: 'answer', question: row.question, claim: row.answer,
+      ({ target: row.questionId, kind: row.basis === 'SUGGESTED_ACTION' ? 'recommendation' : 'answer', question: row.question, claim: row.answer,
         sources: row.evidence?.map(item => item.sourceId) ?? [row.sourceId] })),
     ...evidence.filter(row => row.contact && playbook?.contactSourceIds?.includes(row.sourceId)).map(row =>
       ({ target: row.sourceId, kind: 'provider contact', claim: { organisation: row.contact?.organisation,

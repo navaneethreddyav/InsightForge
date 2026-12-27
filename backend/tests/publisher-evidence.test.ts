@@ -2,11 +2,26 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type DiscoveryCandidate, tavilyExtract } from '../src/research/discovery.js';
 import { cataloguePublishers, collectPublisherEvidence } from '../src/research/publisher-evidence.js';
+import { collectQuestionEvidence } from '../src/research/question-evidence.js';
 
 const product = 'https://footwear.example.com/products/vegan-sandal';
 const location = 'https://footwear.example.com/pages/store-locator';
 const candidate = (url: string, title: string): DiscoveryCandidate => ({
   url, title, provider: 'tavily', questionIds: [], retrievedAt: '2026-12-26T10:00:00Z',
+});
+
+test('question evidence keeps example names and ignores unrequested pages', async () => {
+  const page = 'https://agents.example.com/agents';
+  const directory = 'https://directory.example.com/solution-provider-directory/example';
+  const verified = await collectQuestionEvidence([candidate(page, 'Agent examples'), candidate(directory, 'Provider directory')],
+    'What AI agents are there?', 'Q1', 'AI agent products official documentation', async urls => {
+      assert.deepEqual(urls, [page]);
+      return [{ url: page, raw_content: 'Customer Support AI Agent\nProduct Recommendation Agent\n' },
+        { url: directory, raw_content: 'Unverified Customer Support Agent\nUnverified Data Analysis Agent' }];
+    }, new AbortController().signal);
+  assert.equal(verified.sources.length, 1);
+  assert.deepEqual(verified.sources[0].questionIds, ['Q1']);
+  assert.match(verified.sources[0].passage, /Customer Support AI Agent.*Product Recommendation Agent/);
 });
 
 test('verifies a directly published bowl menu and a starting price using local publisher text', async () => {

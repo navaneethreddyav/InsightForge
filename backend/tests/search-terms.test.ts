@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { suggestPublicSearch } from '../../frontend/src/api/searchTerms.js';
+import { suggestPublicSearch, suggestQuestionSearches } from '../../frontend/src/api/searchTerms.js';
 
 const footwear = { objectives: 'Making affortable vegan footware', industry: 'Market research', location: 'Hyderabad, Telangana, India' };
+
+test('question search looks for existing products and leaves entry advice to the report', () => {
+  assert.deepEqual(suggestQuestionSearches(['What AI agents are there?', 'How can I get into this industry?'], 'Hyderabad', 'AI agents Hyderabad'), [
+    { questionId: 'Q1', query: 'AI agent products official documentation prebuilt business workflow agents' },
+  ]);
+});
 
 test('a generic competitor pricing brief derives staffing searches from the selected profile', () => {
   const profile = { objectives: 'Manpower business', industry: 'Service Industry', location: 'Hyderabad' };
