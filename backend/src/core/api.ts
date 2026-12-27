@@ -70,6 +70,15 @@ export function coreApp(pool: Pool, oidc: Configuration, origin: URL, artifacts?
     });
     res.status(201).json({ id: org, name, role: 'owner' });
   }));
+  api.patch('/orgs/:org', asyncRoute(async (req, res) => {
+    const org = uuid.parse(req.params.org);
+    const { name } = workspaceInput.parse(req.body);
+    const result = await workspace(pool, res.locals.actor, org, ['owner'], db => db.query(
+      'update organisations set name=$2 where id=$1 returning id,name', [org, name],
+    ));
+    if (!result.rowCount) throw new CoreError(404, 'workspace_not_found', 'Workspace not found.');
+    res.json({ ...result.rows[0], role: 'owner' });
+  }));
   api.get('/orgs/:org/businesses', asyncRoute(async (req, res) => {
     const org = uuid.parse(req.params.org);
     const after = req.query.after === undefined ? null : uuid.parse(req.query.after);

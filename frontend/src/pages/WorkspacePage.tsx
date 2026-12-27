@@ -6,7 +6,11 @@ import { PublicSourceSearch } from './PublicSourceSearch';
 
 interface Workspace { id: string; name: string; role: string }
 interface Account { email: string }
-interface Business { id: string; profile: { name: string; location: string; objectives: string; industry: string } }
+interface Business {
+  id: string;
+  revision: number;
+  profile: { name: string; location: string; objectives: string; industry: string; stage: string; audience: string };
+}
 interface Job { id: string; status: string; failure_code?: string; report?: { report_id: string; version_id: string; export_status: string } }
 interface JobRow extends Job { objective: string; created_at: string }
 interface Reference { sourceUrl: string; title: string; passage: string }
@@ -56,8 +60,10 @@ export function WorkspacePage() {
   const [account, setAccount] = useState<Account | null | undefined>(undefined);
   const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
   const [selected, setSelected] = useState('');
+  const [renaming, setRenaming] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const workspace = workspaces.find(item => item.id === selected);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,7 +73,6 @@ export function WorkspacePage() {
         const result = await coreRequest<{ items: Workspace[] }>('/orgs', { signal: controller.signal });
         setAccount(me);
         setWorkspaces(result.items);
-        setSelected(result.items[0]?.id ?? '');
       } catch (failure) {
         if (controller.signal.aborted) return;
         if (!(failure instanceof CoreApiError && failure.status === 401)) setError(message(failure));
@@ -78,15 +83,20 @@ export function WorkspacePage() {
     return () => controller.abort();
   }, []);
 
-  async function createWorkspace(event: FormEvent<HTMLFormElement>) {
+  async function saveWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const form = event.currentTarget;
+    const editing = renaming ? workspace : undefined;
     setBusy(true);
     setError('');
-    const form = new FormData(event.currentTarget);
     try {
-      const org = await coreRequest<Workspace>('/orgs', { method: 'POST', body: JSON.stringify({ name: form.get('name') }) });
-      setWorkspaces(current => [...current, org]);
+      const org = await coreRequest<Workspace>(editing ? `/orgs/${editing.id}` : '/orgs', {
+        method: editing ? 'PATCH' : 'POST', body: JSON.stringify({ name: new FormData(form).get('name') }),
+      });
+      setWorkspaces(current => editing ? current.map(item => item.id === org.id ? org : item) : [...current, org]);
       setSelected(org.id);
+      setRenaming(false);
+      form.reset();
     } catch (failure) { setError(message(failure)); } finally { setBusy(false); }
   }
 
@@ -96,6 +106,7 @@ export function WorkspacePage() {
       setAccount(null);
       setWorkspaces([]);
       setSelected('');
+      setRenaming(false);
     } catch (failure) { setError(message(failure)); }
   }
 
@@ -112,17 +123,27 @@ export function WorkspacePage() {
     {account === undefined && <p role="status">Loading workspace…</p>}
     {account && <>
       <div className={panel + ' flex flex-wrap items-end gap-4'}>
-        {workspaces.length > 0 && <label className="min-w-60 flex-1 text-sm">Workspace
-          <select className={field} value={selected} onChange={event => setSelected(event.target.value)}>
+        {workspaces.length > 0 && <label className="min-w-0 flex-1 basis-56 text-sm">Workspace
+          <select className={field} value={selected} disabled={busy} onChange={event => {
+            setSelected(event.target.value);
+            setRenaming(false);
+            setError('');
+          }}>
+            <option value="">Choose a workspace</option>
             {workspaces.map(org => <option key={org.id} value={org.id}>{org.name}</option>)}
           </select>
         </label>}
-        {!reviewerDemo && <form className="flex flex-wrap items-end gap-2" onSubmit={event => void createWorkspace(event)}>
-          <label className="text-sm">New workspace<input className={field} name="name" required maxLength={160} /></label>
-          <button className={secondary} disabled={busy}>Create workspace</button>
-        </form>}
+        <form key={renaming ? workspace?.id : 'new-workspace'} className="flex flex-wrap items-end gap-2" onSubmit={event => void saveWorkspace(event)}>
+          <label className="text-sm">{renaming ? 'Workspace name' : 'New workspace name'}
+            <input className={field} name="name" required maxLength={160} defaultValue={renaming ? workspace?.name : ''} disabled={busy} />
+          </label>
+          <button className={secondary} disabled={busy}>{renaming ? 'Save workspace name' : 'Create workspace'}</button>
+          {renaming && <button className={secondary} type="button" disabled={busy} onClick={() => setRenaming(false)}>Cancel rename</button>}
+        </form>
+        {!renaming && workspace?.role === 'owner' && <button className={secondary} type="button" disabled={busy} onClick={() => setRenaming(true)}>Rename workspace</button>}
       </div>
-      {selected && <WorkspaceResearch key={selected} org={selected} role={workspaces.find(item => item.id === selected)?.role ?? 'viewer'} />}
+      {workspace ? <WorkspaceResearch key={workspace.id} org={workspace.id} role={workspace.role} />
+        : <p className="text-sm text-slate-700">Choose or create a workspace to manage businesses and start research.</p>}
     </>}
   </div>;
 }
@@ -132,6 +153,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [jobs, setJobs] = useState<JobRow[]>([]);
   const [business, setBusiness] = useState('');
+  const [editingBusiness, setEditingBusiness] = useState('');
   const [objective, setObjective] = useState('');
   const [geography, setGeography] = useState('');
   const [questions, setQuestions] = useState<string[]>(['']);
@@ -153,7 +175,9 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const [started, setStarted] = useState(false);
   const attempt = useRef<{ body: string; key: string } | null>(null);
   const canWrite = role !== 'viewer';
-  const suggested = suggestPublicSearch(objective, geography, businesses.find(item => item.id === business)?.profile);
+  const currentBusiness = businesses.find(item => item.id === business);
+  const editedBusiness = businesses.find(item => item.id === editingBusiness);
+  const suggested = suggestPublicSearch(objective, geography, currentBusiness?.profile);
   const searchPreview = searchTerms ?? suggested.primary;
   const extraPreview = extraTerms ?? suggested.secondary;
 
@@ -165,7 +189,6 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
       coreRequest<ResearchContract>('/openapi.json', { signal: controller.signal }).catch(() => null),
     ]).then(([profiles, recent, contract]) => {
       setBusinesses(profiles.items);
-      setBusiness(profiles.items[0]?.id ?? '');
       setJobs(recent.items);
       const scope = contract?.paths?.['/orgs/{org}/research-requests']?.post?.requestBody?.content?.['application/json']
         ?.schema?.properties?.scope?.properties;
@@ -177,20 +200,35 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
     return () => controller.abort();
   }, [base]);
 
-  async function createBusiness(event: FormEvent<HTMLFormElement>) {
+  function chooseBusiness(id: string) {
+    setBusiness(id);
+    const next = businesses.find(item => item.id === id);
+    setGeography(current => current.trim() && current !== currentBusiness?.profile.location
+      ? current : next?.profile.location ?? '');
+    setSearchTerms(null);
+    setExtraTerms(null);
+  }
+
+  async function saveBusiness(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
     setProfileError('');
     setSavedProfile('');
     setSavingProfile(true);
     try {
-      const created = await coreRequest<Business>(base + '/businesses', {
-        method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))),
+      const saved = await coreRequest<Business>(base + '/businesses' + (editedBusiness ? `/${editedBusiness.id}` : ''), {
+        method: editedBusiness ? 'PATCH' : 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))),
+        ...(editedBusiness && { headers: { 'If-Match': `"${editedBusiness.revision}"` } }),
       });
-      setBusinesses(current => [...current, created]);
-      setBusiness(created.id);
-      setGeography(current => current.trim() ? current : created.profile.location);
-      setSavedProfile(created.profile.name);
+      setBusinesses(current => editedBusiness ? current.map(item => item.id === saved.id ? saved : item) : [...current, saved]);
+      if (!editedBusiness || editedBusiness.id === business) {
+        setBusiness(saved.id);
+        setGeography(current => current.trim() && current !== currentBusiness?.profile.location ? current : saved.profile.location);
+        setSearchTerms(null);
+        setExtraTerms(null);
+      }
+      setEditingBusiness('');
+      setSavedProfile(saved.profile.name);
       form.reset();
     } catch (failure) { setProfileError(message(failure)); } finally { setSavingProfile(false); }
   }
@@ -231,8 +269,9 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
         setResearchError(label ? `${label}. ${invalid.validationMessage}` : invalid.validationMessage);
       }}>
         <h2 className="text-lg font-semibold">New research</h2>
-        <label className="block text-sm">Business<select required className={field} value={business} onChange={event => setBusiness(event.target.value)}>
-          {!business && <option value="">Create or select a profile</option>}
+        <label className="block text-sm">Business<select required className={field} value={business}
+          disabled={savingProfile || starting} onChange={event => chooseBusiness(event.target.value)}>
+          <option value="">Choose a business</option>
           {businesses.map(item => <option value={item.id} key={item.id}>{item.profile.name}</option>)}
         </select></label>
         <label className="block text-sm">Research objective<textarea required className={field} value={objective}
@@ -292,17 +331,29 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
             setAutoSearch(false);
           }}>Use India example</button>
         </div>
-        {!business && <p id="business-required" className="text-sm text-slate-700">Save a business profile to enable Start research.</p>}
+        {!business && <p id="business-required" className="text-sm text-slate-700">Choose or create a business to start research.</p>}
         <ErrorNotice text={researchError} />
         {started && <p role="status" className="text-sm text-slate-700">Research started. <a className="text-indigo-800 underline" href="#research-jobs">View research jobs</a></p>}
       </form>
-      <form className={panel + ' forge-aside space-y-3'} onSubmit={event => void createBusiness(event)}>
+      <form key={editedBusiness?.id ?? 'new-business'} className={panel + ' forge-aside space-y-3'} onSubmit={event => void saveBusiness(event)}>
         <h2 className="text-lg font-semibold">Business profile</h2>
+        <label className="block text-sm">Profile to edit
+          <select className={field} value={editingBusiness} disabled={savingProfile || starting} onChange={event => {
+            setEditingBusiness(event.target.value);
+            setProfileError('');
+            setSavedProfile('');
+          }}>
+            <option value="">Create a new business</option>
+            {businesses.map(item => <option key={item.id} value={item.id}>{item.profile.name}</option>)}
+          </select>
+        </label>
         <div className="grid grid-cols-2 gap-3">
           {([['name','Business name',160],['industry','Industry',160],['location','Location',160],['stage','Stage',160],['audience','Audience',1000],['objectives','Business objectives',1500]] as const)
-            .map(([name, label, max]) => <label className="text-sm" key={name}>{label}<input className={field} name={name} required maxLength={max} /></label>)}
+            .map(([name, label, max]) => <label className="text-sm" key={name}>{label}
+              <input className={field} name={name} defaultValue={editedBusiness?.profile[name]} required maxLength={max} disabled={savingProfile} />
+            </label>)}
         </div>
-        <button className={secondary} disabled={savingProfile || starting}>{savingProfile ? 'Saving business…' : 'Save business'}</button>
+        <button className={secondary} disabled={savingProfile || starting}>{savingProfile ? 'Saving business…' : editedBusiness ? 'Save business changes' : 'Create business'}</button>
         <ErrorNotice text={profileError} />
         {savedProfile && <p role="status" className="text-sm text-slate-700">Saved {savedProfile}. It is available under New research.</p>}
       </form>

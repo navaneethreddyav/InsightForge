@@ -63,6 +63,16 @@ test('core API isolates tenants and uses atomic job and reservation writes', { s
     const org = (await created.json()).id;
     orgs.push(org);
     const workspace = `/orgs/${org}`;
+    const rename = (headers: Record<string, string>) => fetch(base + workspace, {
+      method: 'PATCH', headers, body: JSON.stringify({ name: 'Renamed fixture' }),
+    });
+    assert.equal((await rename(b)).status, 404);
+    const analyst = await identity();
+    await transaction(admin, db => db.query("insert into memberships values ($1,$2,'analyst')", [org, ids.at(-1)]));
+    assert.equal((await rename(analyst)).status, 403);
+    const renamed = await rename(a);
+    assert.equal(renamed.status, 200, await renamed.clone().text());
+    assert.deepEqual(await renamed.json(), { id: org, name: 'Renamed fixture', role: 'owner' });
     const search = { query: ' Affordable footwear Bengaluru ' };
     assert.equal((await submit(workspace + '/public-search', search, b)).status, 404);
     assert.equal((await submit(workspace + '/public-search', { ...search, objective: 'do not send' }, a)).status, 422);

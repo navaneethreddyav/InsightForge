@@ -27,6 +27,7 @@ export const coreOpenApi = {
     '/auth/logout': { post: operation('Revoke session', 'Session revoked', 204) },
     '/me': { get: operation('Read identity', 'Authenticated account') },
     '/orgs': { get: operation('List workspaces', 'Memberships'), post: operation('Create workspace', 'Workspace created', 201, workspaceInput) },
+    [org]: { parameters: [uuidParam('org')], patch: operation('Rename workspace', 'Updated workspace', 200, workspaceInput) },
     [org + '/businesses']: {
       parameters: [uuidParam('org')],
       get: { ...operation('List businesses', 'Page of businesses'), parameters: [{ ...uuidParam('after'), in: 'query', required: false }] },
