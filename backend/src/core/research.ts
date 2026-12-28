@@ -39,9 +39,9 @@ export async function submitResearch(db: PoolClient, actor: string, org: string,
   const reserved = await db.query('update org_credits set available=available-$2 where org_id=$1 and available >= $2', [org, credits]);
   if (!reserved.rowCount) throw new CoreError(409, 'credits_exhausted', 'This workspace lacks research credits.');
   const { rows: [request] } = await db.query<{ id: string }>(
-    `insert into research_requests(org_id,business_id,profile_snapshot,objective,scope,depth,created_by)
-     values ($1,$2,$3,$4,$5,$6,$7) returning id`,
-    [org, input.businessId, JSON.stringify(profile.rows[0]), input.objective, JSON.stringify(input.scope), input.depth, actor],
+    `insert into research_requests(org_id,business_id,profile_snapshot,objective,scope,depth,created_by,recipient_email)
+     values ($1,$2,$3,$4,$5,$6,$7,$8) returning id`,
+    [org, input.businessId, JSON.stringify(profile.rows[0]), input.objective, JSON.stringify(input.scope), input.depth, actor, input.recipientEmail ?? null],
   );
   await db.query(
     `insert into custom_questions(org_id,request_id,ordinal,question)

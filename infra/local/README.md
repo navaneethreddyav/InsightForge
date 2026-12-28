@@ -26,6 +26,8 @@ Independent review audits the factual observations, answers, provider claims and
 
 When a run has verified findings and open questions, the job shows **Partial report ready** after independent review. The web report and PDF include **Evidence gaps and next steps**, with practical checks for missing prices, demand or unanswered questions. A run with zero usable evidence still stops before publication.
 
+The optional **Email me the PDF** field sends the approved PDF as an attachment through the configured SMTP account. Configure the sender in `backend/.env` using the `SMTP_*` settings in `backend/.env.example`. The worker reads the stored PDF, verifies its digest and records one delivery attempt for the report. The recipient address stays out of search and report content. If delivery fails, the PDF remains available in the workspace.
+
 The research form previews up to two additional Tavily searches for custom questions. A question-specific search keeps its source passages tied to that question. The viewer labels sourced answers, suggested actions for practical entry questions, and evidence gaps. Review the public terms before submitting and turn off question searches when those terms should stay private.
 
 The demo uses disposable containers and a synthetic local issuer. Stop it with Ctrl-C. The runner removes its own demo data and leaves other Docker projects and the original prototype alone.

@@ -34,7 +34,7 @@ References: [PostgreSQL row security](https://www.postgresql.org/docs/current/dd
 
 ## Live worker configuration
 
-Set `WORKER_DATABASE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, `AWS_REGION` and `S3_REPORT_BUCKET`. The worker needs a write-capable bucket role for its scoped prefixes. The API uses a read-capable role for downloads. `S3_ENDPOINT` is available for isolated S3-compatible worker tests. The model defaults to local `gemma3:4b`, configurable with `OLLAMA_MODEL`.
+Set `WORKER_DATABASE_URL`, `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_TASK_QUEUE`, `AWS_REGION` and `S3_REPORT_BUCKET`. The worker needs write access to its scoped object prefix and read access to that prefix for optional email delivery. The API uses a read-capable role for downloads. `S3_ENDPOINT` is available for isolated S3-compatible worker tests. The model defaults to local `gemma3:4b`, configurable with `OLLAMA_MODEL`.
 
 Set `WORLD_BANK_WDI_APPROVED=true` after confirming terms for the two implemented India WDI indicators. API queries contain fixed public indicator identifiers. Enable discovery per contract with `BRAVE_DISCOVERY_APPROVED` and `TAVILY_DISCOVERY_APPROVED` and their API keys from secret storage. Candidate URLs are discovery records and are not fetched by this worker. The official adapter currently covers India’s national population and GDP.
 

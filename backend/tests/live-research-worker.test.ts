@@ -5,6 +5,10 @@ import type { ModelRoute } from '../src/agents/gateway.js';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { SMTPServer } from 'smtp-server';
+import { simpleParser, type ParsedMail } from 'mailparser';
 import { Client, Connection } from '@temporalio/client';
 import { NativeConnection } from '@temporalio/worker';
 import { Pool } from 'pg';
@@ -13,8 +17,9 @@ import { setActor, setOrganisation, transaction, workspace } from '../src/core/d
 import { dispatchResearch } from '../src/core/relay.js';
 import { cancelResearch, readJob, submitResearch } from '../src/core/research.js';
 import { worldBankIndia } from '../src/research/official-evidence.js';
+import { sendReportEmail } from '../src/services/email/send.js';
 
-async function exerciseWorker(exportFixture: boolean) {
+async function exerciseWorker(exportFixture: boolean, rejectsEmail = false) {
   const { startResearchWorker } = await import('../dist/core/worker.js');
   const { researchActivities } = await import('../dist/core/research-activities.js');
   const address = process.env.CORE_TEST_TEMPORAL_ADDRESS!;
@@ -36,6 +41,27 @@ async function exerciseWorker(exportFixture: boolean) {
   }) : undefined;
   const artifacts = s3 ? new PdfArtifacts(s3, bucket) : undefined;
   if (s3) await s3.send(new CreateBucketCommand({ Bucket: bucket }));
+  const delivered: ParsedMail[] = [];
+  const recipient = 'reviewer@example.test';
+  const smtp = exportFixture ? new SMTPServer({
+    disabledCommands: ['STARTTLS'], allowInsecureAuth: true,
+    onAuth(_auth, _session, callback) { callback(null, { user: 'fixture' }); },
+    onRcptTo(_address, _session, callback) {
+      callback(rejectsEmail ? Object.assign(new Error('Recipient refused'), { responseCode: 550 }) : undefined);
+    },
+    onData(stream, _session, callback) {
+      void simpleParser(stream).then(mail => { delivered.push(mail); callback(); }, callback);
+    },
+  }) : undefined;
+  const previousEnv = new Map<string, string | undefined>();
+  if (smtp) {
+    const listening = once(smtp.server, 'listening');
+    smtp.listen(0, '127.0.0.1');
+    await listening;
+    const fixtureEnv = { SMTP_HOST: '127.0.0.1', SMTP_PORT: String((smtp.server.address() as AddressInfo).port),
+      SMTP_SECURE: 'false', SMTP_USER: 'forge@example.test', SMTP_APP_PASSWORD: 'fixture-value' };
+    for (const [name, value] of Object.entries(fixtureEnv)) { previousEnv.set(name, process.env[name]); process.env[name] = value; }
+  }
   let cleanup: { version: string; digest: string } | undefined;
   try {
     await transaction(admin, async db => {
@@ -54,6 +80,7 @@ async function exerciseWorker(exportFixture: boolean) {
     const job = await workspace(api, actor, org, ['owner'], db => submitResearch(db, actor, org, 'live-fixture-key', {
       businessId: business, objective: 'Find the current national population of India',
       questions: ['What is the population of India as reported by World Development Indicators?'],
+      ...(exportFixture && { recipientEmail: recipient }),
       scope: { geography: 'India', competitors: [] }, depth: 'standard', fileIds: [],
     }));
     let reviewCalls = 0;
@@ -72,7 +99,13 @@ async function exerciseWorker(exportFixture: boolean) {
     ];
     const worker = await startResearchWorker(workerConnection, 'default', queue, researchActivities({
       pool, models: exportFixture ? controlledModels : [localOllama('gemma3:4b')],
-      discovery: [], approvedDiscovery: new Set(), officialSource: worldBankIndia,
+      discovery: [], approvedDiscovery: new Set(), officialSource: exportFixture ? async () => ({
+        title: 'World Bank World Development Indicators · India · Total population',
+        sourceUrl: 'https://api.worldbank.org/v2/country/IND/indicator/SP.POP.TOTL',
+        fetchedAt: '2026-12-21T10:00:00.000Z',
+        passage: 'World Development Indicators records India’s total population in 2024 as 1000000 people. This fixture is national in scope.',
+      }) : worldBankIndia,
+      sendEmail: exportFixture ? sendReportEmail : undefined,
       artifacts: artifacts ?? { async store() { throw new Error('Publishing must wait for review'); } },
     }));
     await worker.runUntil(async () => {
@@ -81,7 +114,7 @@ async function exerciseWorker(exportFixture: boolean) {
       if (exportFixture) {
         await client.withDeadline(Date.now() + 40000, () => handle.result());
         const version = await transaction(admin, async db => (await db.query(
-          'select id,document,pdf_digest,export_status from report_versions where org_id=$1 and job_id=$2', [org, job.id],
+          'select id,document,pdf_digest,export_status,email_status from report_versions where org_id=$1 and job_id=$2', [org, job.id],
         )).rows[0]);
         assert.equal(version.export_status, 'ready');
         cleanup = { version: version.id, digest: version.pdf_digest };
@@ -94,6 +127,13 @@ async function exerciseWorker(exportFixture: boolean) {
         const body = await artifacts!.read(org, version.id, version.pdf_digest);
         const pdf = Buffer.from(await body!.transformToByteArray());
         assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+        assert.equal(version.email_status, rejectsEmail ? 'failed' : 'sent');
+        assert.equal(delivered.length, rejectsEmail ? 0 : 1);
+        if (!rejectsEmail) {
+          assert.match(JSON.stringify(delivered[0].to), /reviewer@example\.test/);
+          assert.deepEqual(delivered[0].attachments[0].content, pdf);
+          assert.equal(JSON.stringify(version.document).includes(recipient), false);
+        }
         return;
       }
       const started = Date.now();
@@ -122,6 +162,11 @@ async function exerciseWorker(exportFixture: boolean) {
       console.log(`Live model and source verified. Draft contained ${draft.evidenceSourceCount} cited sources before review.`);
     });
   } finally {
+    if (smtp) await new Promise<void>(resolve => smtp.close(() => resolve()));
+    for (const [name, value] of previousEnv) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
     if (s3) {
       if (cleanup) await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: pdfObjectKey(org, cleanup.version, cleanup.digest) }));
       await s3.send(new DeleteBucketCommand({ Bucket: bucket }));
@@ -135,5 +180,7 @@ async function exerciseWorker(exportFixture: boolean) {
 
 test('live Temporal worker collects official data and runs Gemma before review',
   { skip: process.env.RUN_LIVE_RESEARCH !== 'true', timeout: 650000 }, () => exerciseWorker(false));
-test('worker repairs a rejected answer and uploads a PDF after a second independent review',
+test('worker repairs a rejected answer, uploads a reviewed PDF and emails the exact attachment',
   { skip: !process.env.CORE_TEST_S3_ENDPOINT || !process.env.CORE_TEST_TEMPORAL_ADDRESS, timeout: 60000 }, () => exerciseWorker(true));
+test('SMTP rejection preserves the reviewed downloadable PDF',
+  { skip: !process.env.CORE_TEST_S3_ENDPOINT || !process.env.CORE_TEST_TEMPORAL_ADDRESS, timeout: 60000 }, () => exerciseWorker(true, true));

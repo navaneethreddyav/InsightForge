@@ -1,4 +1,4 @@
-import { CancellationScope, condition, defineSignal, isCancellation, proxyActivities, setHandler } from '@temporalio/workflow';
+import { CancellationScope, condition, defineSignal, isCancellation, patched, proxyActivities, setHandler } from '@temporalio/workflow';
 
 export interface ResearchRun {
   orgId: string;
@@ -13,6 +13,7 @@ export interface ResearchActivities {
   draft(run: ResearchRun): Promise<boolean>;
   reviewAndPublish(run: ResearchRun): Promise<boolean | 'awaiting_review'>;
   exportReport(run: ResearchRun): Promise<void>;
+  deliverReport(run: ResearchRun): Promise<void>;
   recordFailure(run: ResearchRun): Promise<void>;
 }
 
@@ -42,6 +43,7 @@ export async function researchWorkflow(run: ResearchRun): Promise<void> {
     }
     if (!review) return;
     await work.exportReport(run);
+    if (patched('report-email-v1')) await work.deliverReport(run);
   } catch (error) {
     if (!isCancellation(error)) await CancellationScope.nonCancellable(() => work.recordFailure(run));
     throw error;

@@ -95,6 +95,7 @@ test('core API isolates tenants and uses atomic job and reservation writes', { s
       scope: { geography: 'Bengaluru' },
     };
     const headers = { ...a, 'Idempotency-Key': 'integration_same_key' };
+    assert.equal((await submit(workspace + '/research-requests', { ...payload, recipientEmail: 'one@example.test, two@example.test' }, headers)).status, 422);
     const requests = await Promise.all([1, 2, 3].map(() => submit(workspace + '/research-requests', payload, headers)));
     for (const response of requests) assert.equal(response.status, 202, await response.clone().text());
     const jobs = await Promise.all(requests.map(response => response.json()));
@@ -115,7 +116,7 @@ test('core API isolates tenants and uses atomic job and reservation writes', { s
         const workflowId = `research/${org}/${jobs[0].id}`;
         const calls: string[] = [];
         const activities = Object.fromEntries(
-          ['plan','collect','analyse','draft','reviewAndPublish','exportReport','recordFailure']
+          ['plan','collect','analyse','draft','reviewAndPublish','exportReport','deliverReport','recordFailure']
             .map(name => [name, async () => { calls.push(name); return true; }]),
         );
         const workflowsPath = fileURLToPath(new URL('../dist/core/workflow.js', import.meta.url));
@@ -131,7 +132,7 @@ test('core API isolates tenants and uses atomic job and reservation writes', { s
           ));
           assert.equal(await dispatchResearch(relay, client, queue), true);
           assert.equal((await handle.describe()).runId, first.runId);
-          assert.deepEqual(calls, ['plan','collect','analyse','draft','reviewAndPublish','exportReport']);
+          assert.deepEqual(calls, ['plan','collect','analyse','draft','reviewAndPublish','exportReport','deliverReport']);
           await Worker.runReplayHistory({ workflowsPath }, await handle.fetchHistory(), workflowId);
         });
       } finally {

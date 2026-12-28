@@ -11,7 +11,8 @@ interface Business {
   revision: number;
   profile: { name: string; location: string; objectives: string; industry: string; stage: string; audience: string };
 }
-interface Job { id: string; status: string; failure_code?: string; report?: { report_id: string; version_id: string; export_status: string; partial?: boolean } }
+interface Job { id: string; status: string; failure_code?: string; report?: { report_id: string; version_id: string; export_status: string; partial?: boolean;
+  email_status?: 'pending' | 'sending' | 'sent' | 'failed' | 'unconfirmed' | null } }
 interface JobRow extends Job { objective: string; created_at: string }
 interface Reference { sourceUrl: string; title: string; passage: string }
 interface ResearchContract {
@@ -157,6 +158,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
   const [profileEditor, setProfileEditor] = useState<'create' | 'edit' | null>(null);
   const [objective, setObjective] = useState('');
   const [geography, setGeography] = useState('');
+  const [recipientEmail, setRecipientEmail] = useState('');
   const [questions, setQuestions] = useState<string[]>(['']);
   const [references, setReferences] = useState<Reference[]>([]);
   const [error, setError] = useState('');
@@ -260,6 +262,7 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
         ? [searchPreview.trim(), extraPreview.trim()].filter(query => query.length >= 3) : [];
       const body = JSON.stringify({
         businessId: business, objective: objective.trim(), questions: submittedQuestions,
+        ...(recipientEmail.trim() && { recipientEmail: recipientEmail.trim() }),
         scope: { geography: geography.trim(), ...(references.length ? { references } : {}),
           ...(publicSearchQueries.length && searchQuestions && questionSearches.length && { publicQuestionSearches: questionSearches }),
           ...(publicSearchQueries.length ? { publicSearchQueries } : {}) },
@@ -324,6 +327,10 @@ function WorkspaceResearch({ org, role }: { org: string; role: string }) {
           onChange={event => setObjective(event.target.value)} maxLength={1500} rows={2} /></label>
         <label className="block text-sm">Geography<input required className={field} value={geography}
           onChange={event => setGeography(event.target.value)} maxLength={160} /></label>
+        <label className="block text-sm">Email me the PDF (optional)
+          <input className={field} type="email" autoComplete="email" maxLength={254} value={recipientEmail}
+            onChange={event => setRecipientEmail(event.target.value)} />
+        </label>
         <fieldset className="space-y-2"><legend className="text-sm">Custom questions (optional)</legend>
           {questions.map((question, index) => <div className="flex gap-2" key={index}>
             <input aria-label={`Question ${index + 1}`} className={field} value={question} maxLength={300}
@@ -423,7 +430,9 @@ function JobProgress({ org, id, canWrite, canAddReferences, onUpdate }: {
         setJob(state);
         setError('');
         callback.current(state.status);
-        if (terminal.has(state.status)) { stream?.close(); clearInterval(timer); }
+        if (terminal.has(state.status) && state.report?.email_status !== 'pending' && state.report?.email_status !== 'sending') {
+          stream?.close(); clearInterval(timer);
+        }
       } catch (failure) {
         if (!controller.signal.aborted) setError(message(failure));
       } finally { running = false; }
@@ -455,6 +464,11 @@ function JobProgress({ org, id, canWrite, canAddReferences, onUpdate }: {
       ? <p className="text-sm text-slate-700">The run reached its time limit. Try a smaller research scope or run it when the local worker is idle.</p>
       : job?.failure_code && <p className="text-sm capitalize">{statusText(job.failure_code)}</p>}
     {job?.report?.export_status === 'failed' && <p className="text-sm text-slate-700">The reviewed web report is ready. PDF export hit an error. Open the report to read it or print it from your browser.</p>}
+    {job?.report?.email_status && <p role="status" className="text-sm text-slate-700">{{
+      pending: 'PDF email queued.', sending: 'Sending the PDF by email…', sent: 'Report PDF sent by email.',
+      failed: job.report.export_status === 'ready' ? 'Email delivery failed. You can still download the PDF from the report.' : 'Email delivery needs a PDF export.',
+      unconfirmed: 'Email delivery could not be confirmed. Check your inbox or download the PDF from the report.',
+    }[job.report.email_status]}</p>}
     {job?.report && <Link className="text-indigo-800 underline" to={`/w/${org}/reports/${job.report.report_id}/${job.report.version_id}`}>Open report</Link>}
     {canWrite && job && !terminal.has(job.status) && job.status !== 'exporting' && <button
       className={secondary} disabled={cancelling} type="button" onClick={() => {

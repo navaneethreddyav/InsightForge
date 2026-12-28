@@ -166,7 +166,7 @@ export function coreApp(pool: Pool, oidc: Configuration, origin: URL, artifacts?
     res.json(await workspace(pool, res.locals.actor, org, allRoles, async db => {
       const job = await readJob(db, org, id);
       const report = (await db.query(
-        "select report_id,id as version_id,export_status,document ? 'evidenceGaps' as partial from report_versions where org_id=$1 and job_id=$2", [org, id],
+        "select report_id,id as version_id,export_status,email_status,document ? 'evidenceGaps' as partial from report_versions where org_id=$1 and job_id=$2", [org, id],
       )).rows[0] ?? null;
       return { ...job, report };
     }));

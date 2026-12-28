@@ -80,8 +80,8 @@ export async function publishReviewedCandidate(pool: Pool, run: ResearchRun, can
     const parsed = validateReportJson(candidate);
     if (!parsed.ok) throw new Error('Invalid report candidate.');
     if (parsed.value.insufficientEvidence) throw new Error('The report has no decision-useful evidence.');
-    const request = await db.query<{ business_id: string }>(
-      'select business_id from research_requests where org_id=$1 and id=$2', [run.orgId, job.request_id],
+    const request = await db.query<{ business_id: string; email_requested: boolean }>(
+      'select business_id,recipient_email is not null as email_requested from research_requests where org_id=$1 and id=$2', [run.orgId, job.request_id],
     );
     const questions = await db.query<{ question: string }>(
       'select question from custom_questions where org_id=$1 and request_id=$2 order by ordinal', [run.orgId, job.request_id],
@@ -93,8 +93,8 @@ export async function publishReviewedCandidate(pool: Pool, run: ResearchRun, can
     const versionId = randomUUID();
     await db.query('insert into reports(org_id,id,business_id) values ($1,$2,$3)', [run.orgId, reportId, request.rows[0].business_id]);
     await db.query(
-      'insert into report_versions(org_id,id,report_id,job_id,document,document_digest) values ($1,$2,$3,$4,$5,$6)',
-      [run.orgId, versionId, reportId, run.jobId, JSON.stringify(parsed.value), digest],
+      'insert into report_versions(org_id,id,report_id,job_id,document,document_digest,email_status) values ($1,$2,$3,$4,$5,$6,$7)',
+      [run.orgId, versionId, reportId, run.jobId, JSON.stringify(parsed.value), digest, request.rows[0].email_requested ? 'pending' : null],
     );
     await writeStage(db, run, 'exporting');
     return versionId;
@@ -109,7 +109,8 @@ export function finishExport(pool: Pool, run: ResearchRun, digest: string | null
     if (job?.status === 'complete') return true;
     if (job?.status !== 'exporting') return false;
     const updated = await db.query(
-      'update report_versions set export_status=$3,pdf_digest=$4 where org_id=$1 and job_id=$2',
+      `update report_versions set export_status=$3,pdf_digest=$4,
+       email_status=case when $3='failed' and email_status='pending' then 'failed' else email_status end where org_id=$1 and job_id=$2`,
       [run.orgId, run.jobId, digest ? 'ready' : 'failed', digest],
     );
     if (updated.rowCount !== 1) throw new Error('Job has no published version.');
@@ -126,7 +127,8 @@ export function recordResearchFailure(pool: Pool, run: ResearchRun, code: string
     if (!job || ['complete', 'failed', 'cancelled'].includes(job.status)) return;
     if (job.status === 'exporting') {
       await db.query(
-        "update report_versions set export_status='failed' where org_id=$1 and job_id=$2 and export_status='pending'",
+        `update report_versions set export_status='failed',email_status=case when email_status='pending' then 'failed' else email_status end
+         where org_id=$1 and job_id=$2 and export_status='pending'`,
         [run.orgId, run.jobId],
       );
       await db.query("update reservations set disposition='settled' where org_id=$1 and job_id=$2 and disposition='reserved'", [run.orgId, run.jobId]);

@@ -10,6 +10,7 @@ import { PdfArtifacts } from './artifacts.js';
 import { verifyApplicationRole } from './db.js';
 import { researchActivities } from './research-activities.js';
 import { startResearchWorker } from './worker.js';
+import { sendReportEmail } from '../services/email/send.js';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -49,7 +50,7 @@ const tavilyKey = process.env.TAVILY_DISCOVERY_APPROVED === 'true' ? required('T
 const verifyPublisherPages = process.env.TAVILY_PUBLISHER_EXTRACTION_APPROVED === 'true';
 if (tavilyKey) discovery.push(tavilyDiscovery(tavilyKey, fetch, verifyPublisherPages ? 15 : 5));
 const activities = researchActivities({
-  pool, models, discovery, artifacts,
+  pool, models, discovery, artifacts, sendEmail: sendReportEmail,
   officialSource: process.env.WORLD_BANK_WDI_APPROVED === 'true' ? worldBankIndia : undefined,
   approvedDiscovery: new Set(discovery.map(provider => provider.id)),
   publisherExtract: tavilyKey && verifyPublisherPages ? tavilyExtract(tavilyKey) : undefined,

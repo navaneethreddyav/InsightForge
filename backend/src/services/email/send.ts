@@ -35,7 +35,7 @@
 
 import { promises as dns } from 'node:dns';
 import nodemailer from 'nodemailer';
-import { getSmtpConfig, type SmtpConfig } from '../../config/env.js';
+import { getSmtpConfig, type SmtpConfig } from '../../config/smtp.js';
 import { escapeHtml } from '../report/renderHtml.js';
 
 const MAX_ADDRESS_CANDIDATES = 4;
@@ -86,11 +86,13 @@ export interface SendReportEmailInput {
   businessName: string;
   pdfBuffer: Buffer;
   jobId: string;
+  retryAfterSendFailure?: boolean;
 }
 
 export interface SendReportEmailResult {
   sent: boolean;
   error: string | null;
+  unconfirmed?: boolean;
   /** Present only against a test transport (e.g. smtp-server / MailDev) so tests can assert on it. */
   messageId?: string;
 }
@@ -187,8 +189,12 @@ export async function sendReportEmail(input: SendReportEmailInput): Promise<Send
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
         const code = err instanceof Error ? (err as NodeJS.ErrnoException).code : undefined;
-        console.error(`[email] job ${input.jobId}: sendMail() FAILED via ${address}: ${code ?? ''} ${message}`.trim());
+        console.error(`[email] job ${input.jobId}: sendMail() FAILED via ${address}: ${code ?? ''} ${input.retryAfterSendFailure === false ? '' : message}`.trim());
         lastError = message;
+        if (input.retryAfterSendFailure === false) {
+          const smtpCode = (err as { responseCode?: number } | null)?.responseCode;
+          return { sent: false, error: 'SMTP delivery did not complete normally.', unconfirmed: !smtpCode && !isAuthError(err) };
+        }
         if (isAuthError(err)) break attempts;
       } finally {
         transporter.close();

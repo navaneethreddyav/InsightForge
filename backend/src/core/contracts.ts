@@ -18,6 +18,7 @@ export const businessInput = z.strictObject({
 export const researchInput = z.strictObject({
   businessId: uuid,
   objective: z.string().trim().min(1).max(1500),
+  recipientEmail: z.string().trim().max(254).pipe(z.email()).optional(),
   questions: z.array(z.string().trim().min(1).max(300)).max(10).default([]),
   scope: z.strictObject({
     geography: shortText,

@@ -1,4 +1,5 @@
 import { Context } from '@temporalio/activity';
+import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { z } from 'zod';
 import { generateStructured, isIndependentRoute, type ModelRoute } from '../agents/gateway.js';
@@ -20,6 +21,7 @@ import { checkpoint, loadBrief, reserveConnector, saveCheckpoint } from './activ
 import { advanceStage, finishExport, publishReviewedCandidate, recordResearchFailure } from './commands.js';
 import { setOrganisation, transaction } from './db.js';
 import type { PdfArtifacts } from './artifacts.js';
+import type { sendReportEmail } from '../services/email/send.js';
 import type { ResearchActivities, ResearchRun } from './workflow.js';
 
 interface Dependencies {
@@ -30,7 +32,8 @@ interface Dependencies {
   officialSource?: typeof worldBankIndia;
   publisherExtract?: ReturnType<typeof tavilyExtract>;
   businessResources?: typeof collectBusinessResources;
-  artifacts: Pick<PdfArtifacts, 'store'>;
+  artifacts: Pick<PdfArtifacts, 'store'> & Partial<Pick<PdfArtifacts, 'read'>>;
+  sendEmail?: typeof sendReportEmail;
 }
 
 const selectionSchema = z.strictObject({
@@ -458,6 +461,48 @@ export function researchActivities(deps: Dependencies): ResearchActivities {
         const stored = await deps.artifacts.store(run.orgId, version.id, pdf);
         await finishExport(pool, run, stored.digest);
       } finally { clearInterval(heartbeat); }
+    },
+    async deliverReport(run) {
+      const context = Context.current();
+      const version = await transaction(pool, async db => {
+        await setOrganisation(db, run.orgId);
+        // A lost activity response after SMTP acceptance must not trigger another message.
+        if (context.info.attempt > 1) {
+          await db.query("update report_versions set email_status='unconfirmed' where org_id=$1 and job_id=$2 and email_status='sending'",
+            [run.orgId, run.jobId]);
+        }
+        return (await db.query<{ id: string; pdf_digest: string; recipient_email: string; business_name: string }>(
+          `update report_versions v set email_status='sending'
+           from research_jobs j join research_requests r on (r.org_id,r.id)=(j.org_id,j.request_id)
+           where v.org_id=$1 and v.job_id=$2 and (j.org_id,j.id)=(v.org_id,v.job_id) and j.status='complete'
+             and v.export_status='ready' and v.email_status='pending' and r.recipient_email is not null
+           returning v.id,v.pdf_digest,r.recipient_email,v.document->>'businessName' as business_name`, [run.orgId, run.jobId],
+        )).rows[0];
+      });
+      if (!version) return;
+      const heartbeat = setInterval(() => context.heartbeat(), 10000);
+      let status = 'failed';
+      try {
+        const artifact = await deps.artifacts.read?.(run.orgId, version.id, version.pdf_digest);
+        if (artifact && deps.sendEmail) {
+          const pdf = Buffer.from(await artifact.transformToByteArray());
+          if (createHash('sha256').update(pdf).digest('hex') === version.pdf_digest) {
+            context.cancellationSignal.throwIfAborted();
+            status = 'unconfirmed';
+            const result = await deps.sendEmail({ recipientEmail: version.recipient_email, businessName: version.business_name,
+              pdfBuffer: pdf, jobId: run.jobId, retryAfterSendFailure: false });
+            status = result.sent ? 'sent' : result.unconfirmed ? 'unconfirmed' : 'failed';
+          }
+        }
+      } catch {
+        // Delivery status is independent of the published report and downloadable PDF.
+      } finally {
+        clearInterval(heartbeat);
+      }
+      await transaction(pool, async db => {
+        await setOrganisation(db, run.orgId);
+        await db.query("update report_versions set email_status=$3 where org_id=$1 and job_id=$2 and email_status='sending'", [run.orgId, run.jobId, status]);
+      });
     },
     recordFailure: run => recordResearchFailure(pool, run, 'activity_failed'),
   };
