@@ -1,13 +1,28 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { type DiscoveryCandidate, tavilyExtract } from '../src/research/discovery.js';
-import { cataloguePublishers, collectPublisherEvidence } from '../src/research/publisher-evidence.js';
+import { cataloguePublishers, collectMarketPassages, collectPublisherEvidence, focusedMarketQuery } from '../src/research/publisher-evidence.js';
 import { collectQuestionEvidence } from '../src/research/question-evidence.js';
 
 const product = 'https://footwear.example.com/products/vegan-sandal';
 const location = 'https://footwear.example.com/pages/store-locator';
 const candidate = (url: string, title: string): DiscoveryCandidate => ({
   url, title, provider: 'tavily', questionIds: [], retrievedAt: '2026-12-26T10:00:00Z',
+});
+
+test('open-text market search verifies a publisher article without accepting search snippets', async () => {
+  const query = 'To see the interest of people on affordable smartphones, Leeds to make one and the current market gaps India';
+  const article = 'https://publisher.example.com/news/handset-market';
+  const foreign = 'https://other.example.com/news/smartphone-market';
+  const passage = 'The Indian smartphone market includes budget smartphones offered across several price segments in India.';
+  assert.equal(focusedMarketQuery(query, 'India'), 'smartphone');
+  const result = await collectMarketPassages([candidate(article, 'Smartphones in India'), candidate(foreign, 'Smartphones in Canada')],
+    [query], 'India', async () => [
+      { url: article, raw_content: passage },
+      { url: foreign, raw_content: 'Affordable smartphones in Canada are offered across several different budget segments.' },
+      { url: 'https://unrequested.example.com', raw_content: passage },
+    ], new AbortController().signal);
+  assert.deepEqual(result.sources.map(source => [source.sourceUrl, source.passage]), [[article, passage]]);
 });
 
 test('question evidence keeps example names and ignores unrequested pages', async () => {

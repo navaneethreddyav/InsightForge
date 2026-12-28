@@ -73,6 +73,11 @@ test('permits an explicit evidence-gap report and blocks a silently empty one', 
   delete report.customQuestionAnswers[0].sourceId;
   assert.ok(validateReportCompleteness(report, submitted).insufficientEvidence);
   report.insufficientEvidence = true;
+  assert.ok(validateReportCompleteness(report, submitted).insufficientEvidence);
+  report.evidenceGaps = [{ topic: 'Public evidence', nextStep: 'Find a dated market source.' }];
+  report.businessPlaybook = { topic: 'Pilot', geography: 'Hyderabad', sections: [], roadmap: [
+    { stage: 0, title: 'Define the idea', work: 'Write down the assumptions.', gate: 'Choose a buyer.' },
+  ] };
   assert.deepEqual(validateReportCompleteness(report, submitted), {});
   assert.match(renderReportHtml(report), /No source passages were cited/);
 });

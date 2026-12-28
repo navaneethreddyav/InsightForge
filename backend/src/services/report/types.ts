@@ -425,5 +425,9 @@ export function validateReportCompleteness(
   if (report.insufficientEvidence !== (cited.size === 0) || (cited.size === 0 && report.recommendations.length)) {
     errors.insufficientEvidence = 'Report coverage does not match the validated evidence';
   }
+  if (report.insufficientEvidence && (!report.evidenceGaps?.length || !report.businessPlaybook?.roadmap.length ||
+      report.findings.length > 0 || Object.values(report.swot).some(items => items.length > 0))) {
+    errors.insufficientEvidence = 'A report without sources must provide evidence gaps and a roadmap without findings.';
+  }
   return errors;
 }

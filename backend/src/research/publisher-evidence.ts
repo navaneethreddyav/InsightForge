@@ -11,6 +11,14 @@ const foodTerms = /\b(?:bowls?|salads?|meals?)\b/i;
 const aggregators = /(?:^|\.)(?:tradeindia|indiamart|zomato|swiggy|magicpin|restaurant-guru|tripadvisor|justdial|youtube|instagram|facebook)\.[a-z.]+$/i;
 const price = /(?:₹|\bINR\b|\bRs\.?)[ \t]*(\d[\d,]*(?:\.\d{1,2})?)/i;
 const productTerms = /\b(?:vegan|footwear|shoes?|sandals?|flats?|sliders?|sneakers?)\b/i;
+const queryNoise = new Set('about analyse analyze affordable busines compare current evidence find gaps interest know leed lead look make market need one people plan report research see them they want what where which with would'.split(' '));
+const marketWords = (text: string) => [...new Set((text.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])
+  .map(word => word.replace(/(?<=[a-z]{4})s$/, '')))];
+
+export function focusedMarketQuery(query: string, geography: string) {
+  const place = new Set(marketWords(geography));
+  return marketWords(query).filter(word => !queryNoise.has(word) && !place.has(word)).slice(0, 6).join(' ');
+}
 
 function publisherUrl(input: string) {
   try {
@@ -47,6 +55,48 @@ export function productPublishers(candidates: DiscoveryCandidate[]) {
 
 function publisherLines(raw: string) {
   return raw.split(/\n|\[\.\.\.\]/).map(line => line.replace(/^[#>*\s]+/, '').replaceAll(/\s+/g, ' ').trim()).filter(Boolean);
+}
+
+export async function collectMarketPassages(candidates: DiscoveryCandidate[], queries: string[], geography: string,
+  extract: ReturnType<typeof tavilyExtract>, signal: AbortSignal) {
+  const topics = new Set(queries.flatMap(query => focusedMarketQuery(query, geography).split(' ').filter(Boolean)));
+  const places = marketWords(geography);
+  const pages = new Map<string, string>();
+  const hosts = new Set<string>();
+  for (const candidate of candidates) {
+    const url = publisherUrl(candidate.url);
+    const host = url?.hostname.replace(/^www\./, '');
+    if (!url || !host || hosts.has(host) || marketWords(candidate.title).every(word => !topics.has(word))) continue;
+    pages.set(url.href, candidate.title);
+    hosts.add(host);
+    if (pages.size === 5) break;
+  }
+  if (!pages.size) return { sources: [], outcome: 'no_publisher_candidates' };
+  try {
+    const results = await extract([...pages.keys()], queries.join(' ').slice(0, 300), signal);
+    const sources: Omit<ReportEvidenceSource, 'sourceId'>[] = [];
+    for (const result of results) {
+      const url = publisherUrl(result.url)?.href;
+      const title = url && pages.get(url);
+      if (!url || !title) continue;
+      const titleWords = new Set(marketWords(title));
+      const passage = publisherLines(result.raw_content.slice(0, 60_000)).find(line => {
+        if (line.length < 55 || line.length > 450 || /^(?:\[|!|https?:)|captcha|cookies policy|access denied|sign in to continue/i.test(line)) return false;
+        const terms = new Set(marketWords(line));
+        const matching = [...terms].filter(word => topics.has(word));
+        return matching.length > 0 && (matching.length >= 2 || titleWords.has(matching[0])) &&
+          (!places.length || places.some(word => terms.has(word) || titleWords.has(word)));
+      });
+      if (!passage) continue;
+      sources.push({ sourceUrl: url, title: `Verified publisher page · ${title}`.slice(0, 240), passage, fetchedAt: new Date().toISOString() });
+      pages.delete(url);
+      if (sources.length === 3) break;
+    }
+    return { sources, outcome: sources.length ? 'verified' : 'no_matching_publisher_text' };
+  } catch (error) {
+    if (!(error instanceof DiscoveryUnavailable)) throw error;
+    return { sources: [], outcome: error.reason };
+  }
 }
 
 function listingPassage(lines: string[], title: string, sourceUrl: string, veganRequested: boolean) {

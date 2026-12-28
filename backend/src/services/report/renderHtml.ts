@@ -551,8 +551,8 @@ export function renderReportHtml(report: ReportJson): string {
     </section>
 
     ${report.evidenceGaps?.length ? `<section class="section" id="evidence-gaps">
-      <h2>Partial research · Evidence gaps and next steps</h2>
-      <p>The verified findings and citations are included below. Use these steps to check the remaining questions.</p>
+      <h2>${report.insufficientEvidence ? 'Validation plan · No verified sources' : 'Partial research · Evidence gaps and next steps'}</h2>
+      <p>${report.insufficientEvidence ? 'Use these steps to collect evidence before committing to a launch.' : 'Use the cited findings and the steps below to check the remaining questions.'}</p>
       ${report.evidenceGaps.map(gap => `<div class="report-card"><h3>${esc(gap.topic)}</h3><p>${esc(gap.nextStep)}</p></div>`).join('')}
     </section>` : ''}
 

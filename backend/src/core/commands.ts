@@ -79,7 +79,6 @@ export async function publishReviewedCandidate(pool: Pool, run: ResearchRun, can
     if (job.status !== 'reviewing') return null;
     const parsed = validateReportJson(candidate);
     if (!parsed.ok) throw new Error('Invalid report candidate.');
-    if (parsed.value.insufficientEvidence) throw new Error('The report has no decision-useful evidence.');
     const request = await db.query<{ business_id: string; email_requested: boolean }>(
       'select business_id,recipient_email is not null as email_requested from research_requests where org_id=$1 and id=$2', [run.orgId, job.request_id],
     );

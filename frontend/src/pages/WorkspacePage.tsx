@@ -527,8 +527,10 @@ export function WorkspaceReportPage() {
       </dl>
     </section>
     {!!document.evidenceGaps?.length && <section id="evidence-gaps" className={panel}>
-      <h2>Partial research · Evidence gaps and next steps</h2>
-      <p className="mt-2 text-sm text-slate-700">The verified findings and citations are included below. Use these steps to check the remaining questions.</p>
+      <h2>{document.evidenceSources?.length ? 'Partial research · Evidence gaps and next steps' : 'Validation plan · No verified sources'}</h2>
+      <p className="mt-2 text-sm text-slate-700">{document.evidenceSources?.length
+        ? 'Use the cited findings and the steps below to check the remaining questions.'
+        : 'Use these steps to collect evidence before committing to a launch.'}</p>
       <ul className="forge-report-grid mt-4">{document.evidenceGaps.map(gap => <li key={gap.topic} className="forge-report-card">
         <h3 className="font-semibold">{gap.topic}</h3><p className="mt-1 text-sm">{gap.nextStep}</p>
       </li>)}</ul>

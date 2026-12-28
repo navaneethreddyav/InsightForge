@@ -8,7 +8,7 @@ import { independentlyReview } from '../agents/review.js';
 import { discover, type DiscoveryCandidate, type DiscoveryProvider, type ProviderId, type tavilyExtract } from '../research/discovery.js';
 import { indicators, type Indicator, worldBankIndia } from '../research/official-evidence.js';
 import type { collectBusinessResources } from '../research/business-resources.js';
-import { cataloguePublishers, collectPublisherEvidence, productPublishers } from '../research/publisher-evidence.js';
+import { cataloguePublishers, collectMarketPassages, collectPublisherEvidence, focusedMarketQuery, productPublishers } from '../research/publisher-evidence.js';
 import { storefrontOffer } from '../research/storefront-price.js';
 import { providerSearchIntents, verifyDiscoveredProviders } from '../research/provider-discovery.js';
 import { collectQuestionEvidence } from '../research/question-evidence.js';
@@ -153,19 +153,25 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
   const sourcedAnswers = customQuestionAnswers.filter(item => item.basis === 'FACT').length;
   const guidanceAnswers = customQuestionAnswers.filter(item => item.basis === 'SUGGESTED_ACTION').length;
   const { profile } = brief;
-  const businessPlaybook = used.size ? buildBusinessPlaybook(profile, brief.input,
-    collected.evidence.filter(source => used.has(source.sourceId) || source.title.startsWith('Verified resource · ')), competitorPrices) : undefined;
-  const coverage = businessPlaybook?.sections.find(section => section.id === 'coverage');
+  const businessPlaybook = buildBusinessPlaybook(profile, brief.input,
+    collected.evidence.filter(source => used.has(source.sourceId) || source.title.startsWith('Verified resource · ')), competitorPrices);
+  const coverage = businessPlaybook.sections.find(section => section.id === 'coverage');
   for (const check of collected.providerChecks ?? []) {
     coverage?.points.push(check.verified
       ? `Public provider search verified ${check.verified} ${check.role.toLowerCase()} ${check.verified === 1 ? 'lead' : 'leads'} for ${brief.input.scope.geography} using publisher service and contact pages.`
       : `Public provider search for ${check.role.toLowerCase()} yielded no verified contact for ${brief.input.scope.geography} in this run.`);
   }
-  for (const section of businessPlaybook?.sections ?? []) {
+  for (const section of businessPlaybook.sections) {
     for (const id of section.sourceIds) used.add(id);
   }
   const evidenceGaps: NonNullable<ReportJson['evidenceGaps']> = [];
-  if (businessPlaybook) {
+  {
+    if (!used.size) evidenceGaps.push({ topic: 'Public evidence coverage',
+      nextStep: collected.verificationOutcome === 'review_withheld' ? 'The evidence could not be cleared in independent review. Check dated primary sources directly before acting on the validation plan.'
+        : collected.verificationOutcome === 'rate_limited' ? 'Public search reached its free usage limit. Retry after it resets.'
+        : collected.verificationOutcome && ['search_not_connected', 'denied', 'unavailable', 'invalid_response'].includes(collected.verificationOutcome)
+        ? 'Public search was unavailable. Retry when the search connection is restored.'
+        : 'Search for the specific product category, market and publisher. Record a dated primary source for each claim you need to validate.' });
     if (!competitorPrices.length) evidenceGaps.push({ topic: 'Comparable competitor prices',
       nextStep: 'Collect two dated, like-for-like prices or written quotes. Match the offer, terms and service area before setting a test price.' });
     if (!businessPlaybook.contactSourceIds?.length) evidenceGaps.push({ topic: 'Provider contacts',
@@ -180,20 +186,23 @@ function draftReport(brief: Brief, collected: Collected, analysis: Analysis, hel
   }
   return {
     businessName: profile.name, industry: profile.industry, location: brief.input.scope.geography, generatedAt: new Date().toISOString(),
-    executiveSummary: competitorPrices.length
+    executiveSummary: !used.size
+      ? `This run could not verify public evidence for ${brief.input.scope.geography}. Use the sourcing checklist and launch roadmap to validate the idea before making commitments.` +
+        (customQuestionAnswers.length ? ` Custom questions: ${guidanceAnswers} answered with suggested actions, ${customQuestionAnswers.length - guidanceAnswers} with evidence gaps.` : '')
+      : (competitorPrices.length
       ? `Verified ${competitorPrices.length} published online product ${competitorPrices.length === 1 ? 'price' : 'prices'}. ${localPrices.length} ${localPrices.length === 1 ? 'has' : 'have'} a matching retailer store listing in ${brief.input.scope.geography}. ${competitorPrices.map(row => `${row.brand} lists ${row.product} at ${row.from ? 'from ' : ''}₹${row.amount.toLocaleString('en-IN')}`).join('. ')}. Branch stock, branch prices and customer demand remain unverified.`
       : (!publisherSources.length && providerSources.length
         ? 'See Who to contact for providers whose own pages advertise relevant services and a public enquiry route.'
         : collected.verificationOutcome === 'verified'
-        ? 'Web results were checked against publisher pages. Online product listings are market comparisons. Local availability requires a separately verified location, and customer demand remains unmeasured.'
+        ? 'Web results were checked against publisher pages. Each finding describes what its publisher reported. Check the date, geography and scope before applying it to your launch.'
         : publisherSources.length
         ? 'Supplied excerpts are attributed to their source pages. Competitor listings describe offers and do not measure customer behaviour.'
         : 'The available indicators describe India at the national level.') +
-      (customQuestionAnswers.length ? ` Custom questions: ${sourcedAnswers} sourced, ${guidanceAnswers} answered with suggested actions, ${customQuestionAnswers.length - sourcedAnswers - guidanceAnswers} with evidence gaps.` : ''),
+      (customQuestionAnswers.length ? ` Custom questions: ${sourcedAnswers} sourced, ${guidanceAnswers} answered with suggested actions, ${customQuestionAnswers.length - sourcedAnswers - guidanceAnswers} with evidence gaps.` : '')),
     insufficientEvidence: !used.size, findings, customQuestionAnswers,
     evidenceSources: collected.evidence.filter(source => used.has(source.sourceId)), evidenceSourceCount: used.size,
     ...(competitorPrices.length ? { competitorPrices } : {}),
-    ...(businessPlaybook && { businessPlaybook }),
+    businessPlaybook,
     ...(evidenceGaps.length && { evidenceGaps }),
     rejectedSourceCount: 0, droppedRecommendationsCount: 0, recommendations,
     swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
@@ -286,6 +295,23 @@ export function researchActivities(deps: Dependencies): ResearchActivities {
             }
             verificationOutcome = verified.outcome;
             evidence.push(...verified.sources.map((source, index) => ({ ...source, sourceId: 'S' + (evidence.length + index + 1) })));
+          }
+          if (!evidence.length && ['no_publisher_candidates', 'no_matching_publisher_text'].includes(verificationOutcome)) {
+            const focus = focusedMarketQuery(queries[0], input.scope.geography);
+            if (focus && await reserveConnector(pool, run, 'tavily', 'verify-market-passages')) {
+              const relevant = await discover({ text: `${focus} ${input.scope.geography} market products`.slice(0, 300),
+                approvedForDiscovery: true, questionIds: plan.questionIds }, providers, deps.approvedDiscovery,
+                provider => reserveConnector(pool, run, provider, 'public-market-focus'), signal, 15);
+              discoveryAttempts.push(...relevant.attempts);
+              const outcome = relevant.attempts.find(attempt => ['rate_limited', 'denied', 'unavailable'].includes(attempt.outcome));
+              if (outcome) verificationOutcome = outcome.outcome;
+              else {
+                const verified = await collectMarketPassages([...relevant.candidates, ...candidates], queries,
+                  input.scope.geography, deps.publisherExtract, signal);
+                verificationOutcome = verified.outcome;
+                evidence.push(...verified.sources.map((source, index) => ({ ...source, sourceId: 'S' + (evidence.length + index + 1) })));
+              }
+            }
           }
           const searchedQuestions = new Set<string>();
           for (const { questionId, query } of input.scope.publicQuestionSearches ?? []) {
@@ -389,18 +415,9 @@ export function researchActivities(deps: Dependencies): ResearchActivities {
       const draft = await required<Draft>(run, 'drafting');
       const brief = await loadBrief(pool, run);
       if (Date.now() >= brief.deadline.getTime()) { await recordResearchFailure(pool, run, 'deadline_exceeded'); return false; }
-      if (draft.document.insufficientEvidence) {
-        const collected = await required<Collected>(run, 'researching');
-        const outcome = collected.verificationOutcome;
-        const code = outcome === 'search_not_connected' ? 'web_search_unavailable'
-          : outcome === 'rate_limited' ? 'web_search_rate_limited'
-          : outcome === 'denied' || outcome === 'unavailable' || outcome === 'invalid_response' ? 'web_search_unavailable'
-          : outcome ? 'no_verified_publisher_evidence' : 'insufficient_evidence';
-        await recordResearchFailure(pool, run, code);
-        return false;
-      }
-      const reviewRoutes = draft.authorRouteId === publisherRecordAuthor.id ? [publisherRecordAuthor, ...deps.models] : deps.models;
-      const author = reviewRoutes.find(route => route.id === draft.authorRouteId);
+      const authorRouteId = draft.document.insufficientEvidence ? publisherRecordAuthor.id : draft.authorRouteId;
+      const reviewRoutes = authorRouteId === publisherRecordAuthor.id ? [publisherRecordAuthor, ...deps.models] : deps.models;
+      const author = reviewRoutes.find(route => route.id === authorRouteId);
       const approvedReviewer = author && reviewRoutes.some(route => isIndependentRoute(route, author) &&
         route.capabilities.includes('review') && route.allowPrivateData);
       if (plan.requiresHumanReview || !approvedReviewer) {
@@ -411,18 +428,16 @@ export function researchActivities(deps: Dependencies): ResearchActivities {
       try {
         const signal = AbortSignal.any([context.cancellationSignal, AbortSignal.timeout(Math.max(1, brief.deadline.getTime() - Date.now()))]);
         const review = (candidate: ReportJson) => independentlyReview(reviewRoutes, candidate, brief.input.questions.map(question => ({ question })), {
-          authorRouteId: draft.authorRouteId, humanReviewRequired: false,
+          authorRouteId, humanReviewRequired: false,
           signal,
-        }).catch(async error => {
+        }).catch(error => {
           context.cancellationSignal.throwIfAborted();
           if (!signal.aborted && context.info.attempt < 3) throw error;
-          await recordResearchFailure(pool, run, 'quality_review_unavailable');
           return null;
         });
         let document = draft.document;
         let verdict = await review(document);
-        if (!verdict) return false;
-        if (verdict.outcome === 'rejected' && verdict.issues?.length && verdict.issues.every(issue => /^[SQ][1-9]\d*$/.test(issue.target))) {
+        if (verdict?.outcome === 'rejected' && verdict.issues?.length && verdict.issues.every(issue => /^[SQ][1-9]\d*$/.test(issue.target))) {
           const targets = new Set(verdict.issues.map(issue => issue.target));
           const collected = await required<Collected>(run, 'researching');
           const analysis = await required<Analysis>(run, 'analysing');
@@ -431,16 +446,15 @@ export function researchActivities(deps: Dependencies): ResearchActivities {
             // The original provider totals would include leads withheld in review.
             providerChecks: undefined,
           }, analysis, targets);
-          if (!repaired.insufficientEvidence) {
-            document = repaired;
-            verdict = await review(document);
-            if (!verdict) return false;
-          }
+          document = repaired;
+          verdict = await review(document);
         }
-        if (verdict.outcome !== 'approved') {
-          await saveCheckpoint(pool, run, 'reviewing', { reason: verdict.reason, issues: verdict.issues?.slice(0, 2) ?? [] });
-          await recordResearchFailure(pool, run, 'quality_review_rejected');
-          return false;
+        if (verdict?.outcome !== 'approved') {
+          await saveCheckpoint(pool, run, 'reviewing', { reason: verdict?.reason ?? 'Independent review did not respond.', issues: verdict?.issues?.slice(0, 2) ?? [] });
+          document = draftReport(brief, { evidence: [], discoveryAttempts: [], officialAttempts: [], verificationOutcome: 'review_withheld' },
+            { selection: { findings: [], answers: [] }, authorRouteId });
+          verdict = await review(document);
+          if (verdict?.outcome !== 'approved') throw new Error('The validation plan failed publication checks.');
         }
         return !!await publishReviewedCandidate(pool, run, document, verdict.approval);
       } finally { clearInterval(heartbeat); }

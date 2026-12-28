@@ -19,7 +19,7 @@ export async function independentlyReview(
   controls: { authorRouteId: string; humanReviewRequired: boolean; signal: AbortSignal },
 ): Promise<Verdict> {
   const parsed = validateReportJson(candidate);
-  if (!parsed.ok || parsed.value.insufficientEvidence ||
+  if (!parsed.ok ||
       Object.keys(validateReportCompleteness(parsed.value, questions)).length) {
     return { outcome: 'rejected', reason: 'Invalid candidate or unsupported evidence.' };
   }
@@ -28,6 +28,10 @@ export async function independentlyReview(
   }
   const document = parsed.value;
   const digest = candidateDigest(document);
+  if (document.insufficientEvidence) {
+    // Completeness checks enforce a claim-free validation plan. There is no evidence for a semantic audit.
+    return { outcome: 'approved', approval: { outcome: 'approved', candidateDigest: digest }, reviewerRouteId: 'structural-validation' };
+  }
   const playbook = document.businessPlaybook;
   const evidence = document.evidenceSources ?? [];
   const claims = [

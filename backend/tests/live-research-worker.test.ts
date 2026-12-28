@@ -19,7 +19,7 @@ import { cancelResearch, readJob, submitResearch } from '../src/core/research.js
 import { worldBankIndia } from '../src/research/official-evidence.js';
 import { sendReportEmail } from '../src/services/email/send.js';
 
-async function exerciseWorker(exportFixture: boolean, rejectsEmail = false) {
+async function exerciseWorker(exportFixture: boolean, rejectsEmail = false, withoutEvidence = false) {
   const { startResearchWorker } = await import('../dist/core/worker.js');
   const { researchActivities } = await import('../dist/core/research-activities.js');
   const address = process.env.CORE_TEST_TEMPORAL_ADDRESS!;
@@ -99,7 +99,7 @@ async function exerciseWorker(exportFixture: boolean, rejectsEmail = false) {
     ];
     const worker = await startResearchWorker(workerConnection, 'default', queue, researchActivities({
       pool, models: exportFixture ? controlledModels : [localOllama('gemma3:4b')],
-      discovery: [], approvedDiscovery: new Set(), officialSource: exportFixture ? async () => ({
+      discovery: [], approvedDiscovery: new Set(), officialSource: withoutEvidence ? async () => null : exportFixture ? async () => ({
         title: 'World Bank World Development Indicators · India · Total population',
         sourceUrl: 'https://api.worldbank.org/v2/country/IND/indicator/SP.POP.TOTL',
         fetchedAt: '2026-12-21T10:00:00.000Z',
@@ -118,12 +118,18 @@ async function exerciseWorker(exportFixture: boolean, rejectsEmail = false) {
         )).rows[0]);
         assert.equal(version.export_status, 'ready');
         cleanup = { version: version.id, digest: version.pdf_digest };
-        assert.equal(reviewCalls, 2);
+        assert.equal(reviewCalls, withoutEvidence ? 0 : 2);
         assert.equal(version.document.customQuestionAnswers[0].basis, 'INSUFFICIENT_EVIDENCE');
-        assert.equal(version.document.findings[0].sourceId, 'S1');
-        assert.ok(version.document.evidenceGaps.some((gap: { topic: string; nextStep: string }) =>
-          gap.topic.startsWith('Unanswered question') && gap.nextStep.includes('dated source')));
-        assert.match(version.document.evidenceSources[0].sourceUrl, /^https:\/\/api\.worldbank\.org\//);
+        if (withoutEvidence) {
+          assert.equal(version.document.insufficientEvidence, true);
+          assert.equal(version.document.evidenceSourceCount, 0);
+          assert.ok(version.document.businessPlaybook.roadmap.length);
+        } else {
+          assert.equal(version.document.findings[0].sourceId, 'S1');
+          assert.ok(version.document.evidenceGaps.some((gap: { topic: string; nextStep: string }) =>
+            gap.topic.startsWith('Unanswered question') && gap.nextStep.includes('dated source')));
+          assert.match(version.document.evidenceSources[0].sourceUrl, /^https:\/\/api\.worldbank\.org\//);
+        }
         const body = await artifacts!.read(org, version.id, version.pdf_digest);
         const pdf = Buffer.from(await body!.transformToByteArray());
         assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
@@ -184,3 +190,5 @@ test('worker repairs a rejected answer, uploads a reviewed PDF and emails the ex
   { skip: !process.env.CORE_TEST_S3_ENDPOINT || !process.env.CORE_TEST_TEMPORAL_ADDRESS, timeout: 60000 }, () => exerciseWorker(true));
 test('SMTP rejection preserves the reviewed downloadable PDF',
   { skip: !process.env.CORE_TEST_S3_ENDPOINT || !process.env.CORE_TEST_TEMPORAL_ADDRESS, timeout: 60000 }, () => exerciseWorker(true, true));
+test('a run without verified evidence delivers the validation plan and its PDF',
+  { skip: !process.env.CORE_TEST_S3_ENDPOINT || !process.env.CORE_TEST_TEMPORAL_ADDRESS, timeout: 60000 }, () => exerciseWorker(true, false, true));
